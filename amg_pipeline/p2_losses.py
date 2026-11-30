@@ -18,9 +18,11 @@ region_term (per tile and class, then the mean, as CEDiceLoss):
   "tversky"      1 - TP / (TP + a_c FP + b_c FN)   (Salehi et al. 2017)
                  stones: a = tversky_stone_fp (a stone predicted on a gap costs
                  more), b = 1 - a; background mirrored (a = 1 - s, b = s)
-  "dice+cldice"  (1 - lambda) * Dice + lambda * clDice on the background
+  "dice+cldice"  (1 - lambda) * Dice + scale * lambda * clDice on the background
                  probability inside the tile ROI (Shit et al. 2021; soft
-                 skeleton as in the reference implementation)
+                 skeleton as in the reference implementation). scale
+                 (cldice_scale, 30.11.2026) raises the clDice term alone and
+                 leaves the Dice share as it is; 1.0 = the version of 20.11.2026.
 References are given as found, not re-checked here.
 """
 
@@ -69,7 +71,7 @@ class P2Loss(nn.Module):
     def __init__(self, ce_weight=0.5, n_classes=4, bg_ce_weight=1.0,
                  pixel_loss="ce", focal_gamma=2.0, region_loss="dice",
                  tversky_stone_fp=0.7, cldice_lambda=0.5, cldice_iters=5,
-                 smooth=1e-5):
+                 smooth=1e-5, cldice_scale=1.0):
         super().__init__()
         self.ce_w = ce_weight
         self.region_w = 1.0 - ce_weight
@@ -78,6 +80,7 @@ class P2Loss(nn.Module):
         self.region_loss = region_loss
         self.cl_lambda = cldice_lambda
         self.cl_iters = cldice_iters
+        self.cl_scale = float(cldice_scale)
         self.smooth = smooth
         cw = torch.ones(n_classes)
         cw[0] = bg_ce_weight
@@ -123,7 +126,7 @@ class P2Loss(nn.Module):
                 pred_bg = soft[:, :1] * r
                 true_bg = (targets == 0).unsqueeze(1).float() * r
                 cl = soft_cldice(pred_bg, true_bg, self.cl_iters)
-                region = (1.0 - self.cl_lambda) * region + self.cl_lambda * cl
+                region = (1.0 - self.cl_lambda) * region + self.cl_lambda * self.cl_scale * cl
         return self.ce_w * pixel_term + self.region_w * region
 
 
@@ -132,4 +135,5 @@ def build_p2_loss(config):
                   bg_ce_weight=config.bg_ce_weight, pixel_loss=config.pixel_loss,
                   focal_gamma=config.focal_gamma, region_loss=config.region_loss,
                   tversky_stone_fp=config.tversky_stone_fp,
-                  cldice_lambda=config.cldice_lambda, cldice_iters=config.cldice_iters)
+                  cldice_lambda=config.cldice_lambda, cldice_iters=config.cldice_iters,
+                  cldice_scale=getattr(config, "cldice_scale", 1.0))

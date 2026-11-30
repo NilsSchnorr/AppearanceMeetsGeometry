@@ -19,6 +19,11 @@ Process model (since 21.11.2026)
   Success = the child wrote its final result file; this does not depend on
   how Windows reports the exit code of the Python launcher.
 
+Selecting variants (30.11.2026)
+  queue_config.json may carry "variants": [names]; then smoke test, main queue
+  and ensembles cover only those, while the summary keeps listing every
+  variant that has results. Without the key all VARIANTS run (as before).
+
 Phases (all resume-safe: a restart only does what is still missing)
   0 checks       inputs present, free disk space (queue process)
   1 morph check  fast exact closing == skimage on a real GT mask (and a paper
@@ -82,6 +87,11 @@ VARIANTS = [
     ("p2_tversky",         dict(region_loss="tversky")),
     ("p2_focal",           dict(pixel_loss="focal")),
     ("p2_cldice",          dict(region_loss="dice+cldice")),
+    # 30.11.2026, series A: clDice weighted higher, Dice and CE unchanged.
+    # Effective weights in the loss: CE 0.5, Dice 0.25, clDice 0.25 * scale
+    # (p2_gapwins_cldice above = scale 1.0 -> 0.25; s15 -> 0.375; s20 -> 0.5).
+    ("p2_gapwins_cldice_s15", dict(mask_downsample="gap_wins", region_loss="dice+cldice", cldice_scale=1.5)),
+    ("p2_gapwins_cldice_s20", dict(mask_downsample="gap_wins", region_loss="dice+cldice", cldice_scale=2.0)),
 ]
 PAPER_RUNS = "v2_yaw_correction-epsV1"
 PAPER_ENS = "v2_baseline_ens"
@@ -425,7 +435,10 @@ def _job_ensemble(q, base, a):
 def _job_summary(q, base, a):
     from .p2_summary import build_summary
     root = base.experiments_root
-    build_summary(root, [n for n, _ in _variants(q)], PAPER_RUNS, PAPER_ENS,
+    # All variants, not only those selected for this start (queue_config
+    # "variants"), so a partial start never drops finished variants from the
+    # summary; variants without results are simply absent (30.11.2026).
+    build_summary(root, [n for n, _ in VARIANTS], PAPER_RUNS, PAPER_ENS,
                   int(q.get("n_runs", 5)), os.path.join(root, SUMMARY, "reference"), ENS_SUFFIX)
     return {}
 

@@ -43,7 +43,7 @@ Fields are labelled by which review step first needs them:
   P2 gap/joint experiments (branch p2-fugen, Nov 2026), all defaulted to the
   published recipe: mask_downsample, bg_ce_weight, pixel_loss, focal_gamma,
   weight_map, wmap_w0, wmap_sigma, region_loss, tversky_stone_fp,
-  cldice_lambda, cldice_iters, cldice_roi_radius_px (see p2_losses.py).
+  cldice_lambda, cldice_iters, cldice_roi_radius_px, cldice_scale (see p2_losses.py).
 
   RESERVED (key present + validated, logic intentionally NOT implemented yet;
   setting them raises a clear error so they can't be used by accident):
@@ -125,6 +125,8 @@ class RunConfig:
     cldice_lambda: float = 0.5         # share of clDice inside the region term
     cldice_iters: int = 5              # soft-skeleton iterations
     cldice_roi_radius_px: int = 45     # ROI closing radius at full resolution (as evaluation)
+    cldice_scale: float = 1.0          # factor on the clDice term only; the Dice share
+                                       # (1 - cldice_lambda) stays. 1.0 = as on 20.11.2026 (30.11.2026)
 
     # ---- RESERVED (not implemented yet) -----------------------------------
     eval_type: str = "roi"              # Step 5
@@ -171,6 +173,11 @@ class RunConfig:
             raise ValueError(f"cldice_lambda must be in [0,1]; got {self.cldice_lambda}")
         if self.wmap_w0 < 0 or self.wmap_sigma <= 0 or self.focal_gamma < 0 or self.cldice_iters < 1:
             raise ValueError("wmap_w0 >= 0, wmap_sigma > 0, focal_gamma >= 0, cldice_iters >= 1 required")
+        if not self.cldice_scale > 0:
+            raise ValueError(f"cldice_scale must be > 0; got {self.cldice_scale}")
+        if self.cldice_scale != 1.0 and self.region_loss != "dice+cldice":
+            raise ValueError("cldice_scale only acts with region_loss='dice+cldice'; "
+                             f"got region_loss={self.region_loss!r}")
         # Reserved-feature guards: fail loudly rather than silently misbehave.
         if self.eval_type != "roi":
             raise NotImplementedError(

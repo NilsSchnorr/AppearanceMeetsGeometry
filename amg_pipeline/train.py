@@ -47,7 +47,7 @@ from . import paths
 # P2 (Nov 2026): config fields recorded in the checkpoint for provenance.
 P2_FIELDS = ("mask_downsample", "bg_ce_weight", "pixel_loss", "focal_gamma",
              "weight_map", "wmap_w0", "wmap_sigma", "region_loss", "tversky_stone_fp",
-             "cldice_lambda", "cldice_iters", "cldice_roi_radius_px")
+             "cldice_lambda", "cldice_iters", "cldice_roi_radius_px", "cldice_scale")
 
 
 class CEDiceLoss(nn.Module):
