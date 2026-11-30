@@ -1,0 +1,6 @@
+run_id,channels,run_number,width_mult,seed,experiment,wall,IoU_Ashlar,IoU_Polygonal,IoU_Quarry,IoU_mean_stones,F1_Ashlar,F1_Polygonal,F1_Quarry,macro_F1
+7ch_run1,7,1,base,42,p2_gapwins_wmap_ens,wall1,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+7ch_run1,7,1,base,42,p2_gapwins_wmap_ens,wall2,0.0,,0.0,0.0,0.0,,0.0,0.0
+7ch_run1,7,1,base,42,p2_gapwins_wmap_ens,wall3,,0.0,0.0,0.0,,0.0,0.0,0.0
+7ch_run1,7,1,base,42,p2_gapwins_wmap_ens,wall4,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+7ch_run1,7,1,base,42,p2_gapwins_wmap_ens,AllWalls,0.0,0.0,0.0,0.0,,,,0.0
