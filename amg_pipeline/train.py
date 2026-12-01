@@ -15,6 +15,28 @@ and the validation loss stays CEDiceLoss. With all P2 fields at their defaults
 this module behaves exactly as before (same loss object, same split, same
 datasets).
 
+P2 series C (01.12.2026, factor 1280 -> 1024; both defaults = published recipe):
+  tile_storage="uint8"  training tiles stay uint8 in RAM (masks as uint8 class
+                        indices); each batch becomes float on the device through
+                        a 256-entry lookup table of exactly astype("float32") /
+                        255.0, in the same contiguous NCHW layout as the
+                        float32 path's batches.
+  accum_steps=k         the optimizer steps after k DataLoader batches. Each
+                        batch loss is scaled by (its tiles / tiles in the group)
+                        before backward, then clip + step once per group. With
+                        a fixed per-epoch permutation, k consecutive batches of
+                        b tiles are exactly the batch of k*b tiles; for
+                        CEDiceLoss (and P2Loss without weights or clDice) the
+                        gradient equals that of the big batch up to float
+                        rounding. clDice and weighted means are normalised per
+                        batch, so there it is close, not equal. The last, smaller
+                        group of an epoch is scaled by its own tile count.
+                        Logged training loss = mean over groups of the summed
+                        scaled batch losses. Validation keeps batch_size.
+  Also: training stops with an error as soon as a batch loss is not finite
+  (FloatingPointError naming epoch and batch); with a finite loss nothing
+  changes.
+
 SEEDING (per the agreed plan):
   config.seed drives torch.manual_seed / np.random.seed and reproduces the
   original cudnn settings (deterministic=True alongside benchmark=True, exactly
@@ -26,6 +48,7 @@ SEEDING (per the agreed plan):
   change.
 """
 
+import math
 import os
 import numpy as np
 import torch
@@ -48,6 +71,26 @@ from . import paths
 P2_FIELDS = ("mask_downsample", "bg_ce_weight", "pixel_loss", "focal_gamma",
              "weight_map", "wmap_w0", "wmap_sigma", "region_loss", "tversky_stone_fp",
              "cldice_lambda", "cldice_iters", "cldice_roi_radius_px", "cldice_scale")
+
+
+def encode_masks_uint8(masks):
+    """encode_masks for tile_storage="uint8": the same mapping (ascending raw
+    values -> 0..k-1, as sklearn's LabelEncoder), returned as uint8 through a
+    256-entry lookup table, tile by tile, instead of one int64 array (which
+    needs ~8 bytes per tile pixel plus LabelEncoder's sorting at 1024 px)."""
+    masks = np.asarray(masks)
+    if masks.dtype != np.uint8:
+        raise TypeError(f"encode_masks_uint8 needs uint8 masks; got {masks.dtype}")
+    seen = np.zeros(256, dtype=bool)
+    for m in masks:
+        seen[m.ravel()] = True
+    present = np.flatnonzero(seen)
+    lut = np.zeros(256, dtype=np.uint8)
+    lut[present] = np.arange(len(present), dtype=np.uint8)
+    out = np.empty_like(masks)
+    for i, m in enumerate(masks):
+        out[i] = lut[m]
+    return out
 
 
 class CEDiceLoss(nn.Module):
@@ -111,8 +154,19 @@ def train(config, force=False):
 
     # ---- load + prepare data (verbatim behavior) --------------------------
     images, masks = load_training_tiles(config)
-    masks_enc, _ = encode_masks(masks)
-    images = images.astype("float32") / 255.0
+    uint8_tiles = getattr(config, "tile_storage", "float32") == "uint8"
+    if uint8_tiles:
+        # Series C (01.12.2026): keep uint8; the /255 happens per batch on the device.
+        if images.dtype != np.uint8:
+            raise TypeError(f"tile_storage='uint8' needs uint8 tiles; loader gave {images.dtype}")
+        if config.photo_aug != "none":
+            raise NotImplementedError("photo_aug works on float tiles; use tile_storage='float32'")
+        masks_enc = encode_masks_uint8(masks)
+        del masks
+    else:
+        masks_enc, _ = encode_masks(masks)
+        images = images.astype("float32") / 255.0
+    accum = int(getattr(config, "accum_steps", 1))
 
     # train_fraction: deterministic subsample of training tiles (Step 4).
     # 1.0 reproduces the original (no subsampling).
@@ -149,10 +203,27 @@ def train(config, force=False):
     extras_train = [split[4 + 2 * i] for i in range(len(extras))]
     del split, extras
 
-    X_train_t = torch.FloatTensor(X_train).permute(0, 3, 1, 2)
-    y_train_t = torch.LongTensor(y_train)
-    X_val_t = torch.FloatTensor(X_val).permute(0, 3, 1, 2)
-    y_val_t = torch.LongTensor(y_val)
+    if uint8_tiles:
+        del images, masks_enc  # the split holds copies; keeps the RAM peak low
+        X_train_t = torch.from_numpy(X_train)   # (N, H, W, C) uint8, shares memory
+        y_train_t = torch.from_numpy(y_train)   # (N, H, W) uint8 class indices
+        X_val_t = torch.from_numpy(X_val)
+        y_val_t = torch.from_numpy(y_val)
+        # exactly the 256 values of astype("float32") / 255.0 (no division on the device:
+        # x * (1/255), which CUDA may use for a scalar division, differs in 126 of 256)
+        lut = torch.from_numpy(np.arange(256, dtype=np.uint8).astype("float32") / 255.0).to(device)
+
+        def prep(x, y):
+            # .contiguous(): plain NCHW like the float32 path's collated batches
+            return lut[x.to(device).long()].permute(0, 3, 1, 2).contiguous(), y.to(device).long()
+    else:
+        X_train_t = torch.FloatTensor(X_train).permute(0, 3, 1, 2)
+        y_train_t = torch.LongTensor(y_train)
+        X_val_t = torch.FloatTensor(X_val).permute(0, 3, 1, 2)
+        y_val_t = torch.LongTensor(y_val)
+
+        def prep(x, y):
+            return x.to(device), y.to(device)
 
     n_classes = config.n_classes
     img_channels = X_train.shape[3]
@@ -184,6 +255,9 @@ def train(config, force=False):
           f"norm={config.norm} | photo_aug={config.photo_aug} | "
           f"lr_schedule={config.lr_schedule} | "
           f"ce/dice={config.ce_weight}/{1-config.ce_weight}")
+    if accum != 1 or uint8_tiles:
+        print(f"[tiles] img_size={config.img_size} | storage={config.tile_storage} | "
+              f"batch {config.batch_size} x accum {accum} = {config.batch_size * accum} tiles per step")
 
     extras_train_t = [torch.from_numpy(np.ascontiguousarray(e)) for e in extras_train]
     del extras_train
@@ -229,24 +303,45 @@ def train(config, force=False):
     # instrumentation, evaluated separately via checkpoint_filename.
     best_val_iou, best_epoch, best_state = float("-inf"), -1, None
 
+    # Gradient accumulation (series C): groups of `accum` consecutive batches.
+    # Batch sizes are fixed (drop_last=False): batch_size each, the last one the
+    # rest; a group's tile count scales its batch losses. accum=1 -> as before.
+    n_batches = len(train_loader)
+    n_tiles = len(train_ds)
+    sizes = [config.batch_size] * (n_batches - 1) + [n_tiles - config.batch_size * (n_batches - 1)]
+    group_tiles = [sum(sizes[g:g + accum]) for g in range(0, n_batches, accum)]
+    n_groups = len(group_tiles)
+
     print(f"Starting training at {datetime.now():%Y-%m-%d %H:%M:%S}")
     for epoch in range(config.n_epochs):
         model.train()
         tr_loss = tr_correct = tr_total = tr_iou = 0.0
         it = tqdm(train_loader, desc=f"Epoch {epoch+1}/{config.n_epochs}") if epoch % 10 == 0 else train_loader
-        for batch in it:
-            data, target = batch[0].to(device), batch[1].to(device)
-            optimizer.zero_grad()
+        for bi, batch in enumerate(it):
+            data, target = prep(batch[0], batch[1])
+            if bi % accum == 0:
+                optimizer.zero_grad()
             output = model(data)
             if extra_names:
                 kw = {n: b.to(device) for n, b in zip(extra_names, batch[2:])}
                 loss = criterion(output, target, **kw)
             else:
                 loss = criterion(output, target)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
-            optimizer.step()
-            tr_loss += loss.item()
+            loss_v = loss.item()
+            if not math.isfinite(loss_v):
+                raise FloatingPointError(
+                    f"training loss is not finite ({loss_v}) in epoch {epoch + 1}/{config.n_epochs}, "
+                    f"batch {bi + 1}/{n_batches} -> run stopped, no checkpoint written")
+            if accum == 1:
+                loss.backward()
+            else:
+                share = data.shape[0] / group_tiles[bi // accum]
+                (loss * share).backward()
+                loss_v = loss_v * share
+            if (bi + 1) % accum == 0 or bi + 1 == n_batches:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+                optimizer.step()
+            tr_loss += loss_v
             _, predicted = torch.max(output.data, 1)
             tr_total += target.numel()
             tr_correct += (predicted == target).sum().item()
@@ -256,8 +351,8 @@ def train(config, force=False):
         model.eval()
         v_loss = v_correct = v_total = v_iou = 0.0
         with torch.no_grad():
-            for data, target in val_loader:
-                data, target = data.to(device), target.to(device)
+            for vx, vy in val_loader:
+                data, target = prep(vx, vy)
                 output = model(data)
                 v_loss += val_criterion(output, target).item()
                 _, predicted = torch.max(output.data, 1)
@@ -265,7 +360,7 @@ def train(config, force=False):
                 v_correct += (predicted == target).sum().item()
                 v_iou += calculate_iou(output, target, n_classes)
 
-        history["loss"].append(tr_loss / len(train_loader))
+        history["loss"].append(tr_loss / n_groups)  # n_groups == len(train_loader) when accum == 1
         history["val_loss"].append(v_loss / len(val_loader))
         history["accuracy"].append(tr_correct / tr_total)
         history["val_accuracy"].append(v_correct / v_total)
@@ -303,6 +398,12 @@ def train(config, force=False):
         "best_epoch": best_epoch,
         "best_val_iou": best_val_iou,
         "p2": {k: getattr(config, k) for k in P2_FIELDS},
+        # series C (01.12.2026): the resolution and batch recipe the weights belong to
+        "img_size": config.img_size,
+        "model_size": list(config.model_size),
+        "batch_size": config.batch_size,
+        "accum_steps": accum,
+        "tile_storage": getattr(config, "tile_storage", "float32"),
     }
     torch.save({
         "epoch": config.n_epochs,

@@ -44,6 +44,9 @@ Fields are labelled by which review step first needs them:
   published recipe: mask_downsample, bg_ce_weight, pixel_loss, focal_gamma,
   weight_map, wmap_w0, wmap_sigma, region_loss, tversky_stone_fp,
   cldice_lambda, cldice_iters, cldice_roi_radius_px, cldice_scale (see p2_losses.py).
+  P2 series C (01.12.2026, factor 1280 -> 1024), both defaulted to the published
+  recipe: accum_steps (gradient accumulation), tile_storage (training tiles kept
+  as uint8 in RAM); see train.py.
 
   RESERVED (key present + validated, logic intentionally NOT implemented yet;
   setting them raises a clear error so they can't be used by accident):
@@ -127,6 +130,11 @@ class RunConfig:
     cldice_roi_radius_px: int = 45     # ROI closing radius at full resolution (as evaluation)
     cldice_scale: float = 1.0          # factor on the clDice term only; the Dice share
                                        # (1 - cldice_lambda) stays. 1.0 = as on 20.11.2026 (30.11.2026)
+    # Series C (01.12.2026): img_size 1024 needs batch 4 on the GPU and a lighter loader.
+    accum_steps: int = 1               # optimizer step after this many DataLoader batches;
+                                       # effective batch = batch_size * accum_steps (1 = paper)
+    tile_storage: str = "float32"      # "float32" (paper: tiles held as float32 / 255) |
+                                       # "uint8": tiles stay uint8 in RAM, / 255 per batch
 
     # ---- RESERVED (not implemented yet) -----------------------------------
     eval_type: str = "roi"              # Step 5
@@ -178,6 +186,11 @@ class RunConfig:
         if self.cldice_scale != 1.0 and self.region_loss != "dice+cldice":
             raise ValueError("cldice_scale only acts with region_loss='dice+cldice'; "
                              f"got region_loss={self.region_loss!r}")
+        if isinstance(self.accum_steps, bool) or not isinstance(self.accum_steps, int) \
+                or self.accum_steps < 1:
+            raise ValueError(f"accum_steps must be an int >= 1; got {self.accum_steps!r}")
+        if self.tile_storage not in ("float32", "uint8"):
+            raise ValueError(f"tile_storage must be float32/uint8; got {self.tile_storage!r}")
         # Reserved-feature guards: fail loudly rather than silently misbehave.
         if self.eval_type != "roi":
             raise NotImplementedError(

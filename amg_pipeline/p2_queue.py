@@ -33,14 +33,23 @@ Phases (all resume-safe: a restart only does what is still missing)
                  v9_gapstone as a check of the evaluation path
   3 smoke test   every variant: 1 epoch on a few tiles, segment + evaluate the
                  smallest test wall, one child per variant. A variant that fails
-                 is left out of the main queue; the others go on. Then one
-                 2-run ensemble, and the per-tile extras (weight map, clDice
-                 ROI) on ALL training tiles; if an extra fails, its variants are
-                 left out. Only if every variant fails does the queue stop.
+                 is left out of the main queue; the others go on. Then a
+                 2-run ensemble per network size (512 / 1024), and the per-tile
+                 extras (weight map, clDice ROI) on ALL training tiles, one
+                 child per (extra, img_size, mask_downsample) in use; if one
+                 fails, exactly the variants using it are left out. Only if
+                 every variant fails does the queue stop.
   4 main queue   round-robin: run 1 of every variant, then run 2, ...
-                 one child per run: train -> segment -> evaluate.
-  5 ensembles    mean-softmax ensemble of all runs per variant, evaluated
+                 one child per run: train -> segment -> evaluate. A run fails
+                 (and is retried once at the end) if its training loss turns
+                 non-finite or a wall's prediction has no stone pixel; the
+                 empty run's folders are moved aside, nothing is deleted.
+  5 ensembles    mean-softmax ensemble of all runs per variant, evaluated with
+                 the variant's own config (model_size!)
   6 summary      p2_summary/ (also refreshed after every finished run)
+
+Series C (01.12.2026): factor 1280 -> 1024 (F1024), series B (weight map +
+clDice), background weight 8; ETA from the expected time per variant.
 
 Files in <experiments_root>/p2_summary/:
   status.json         phase, progress, ETA, failures (read by the notebook)
@@ -93,6 +102,21 @@ VARIANTS = [
     ("p2_gapwins_cldice_s15", dict(mask_downsample="gap_wins", region_loss="dice+cldice", cldice_scale=1.5)),
     ("p2_gapwins_cldice_s20", dict(mask_downsample="gap_wins", region_loss="dice+cldice", cldice_scale=2.0)),
 ]
+# Series C (01.12.2026). clDice weight 0.25 (cldice_scale 1.0) throughout.
+# Factor 1280 -> 1024: same 1280 tiles and windows (stride 960), net on 1024,
+# batch 4 x 4 accumulated (= 16 tiles per step), tiles uint8 in RAM; clDice
+# skeleton iterations 10 (they count in cells, a joint is twice as wide in
+# cells at 1024); the clDice ROI radius follows from img_size (36 cells).
+F1024 = dict(img_size=1024, model_size=(1024, 1024), batch_size=4, accum_steps=4, tile_storage="uint8")
+VARIANTS += [
+    ("p2_wmap_cldice",          dict(weight_map=True, region_loss="dice+cldice")),
+    ("p2_gapwins_wmap_cldice",  dict(mask_downsample="gap_wins", weight_map=True, region_loss="dice+cldice")),
+    ("p2_bgw8",                 dict(bg_ce_weight=8.0)),
+    ("p2_f1024",                dict(F1024)),
+    ("p2_f1024_gapwins",        dict(F1024, mask_downsample="gap_wins")),
+    ("p2_f1024_gapwins_cldice", dict(F1024, mask_downsample="gap_wins", region_loss="dice+cldice",
+                                     cldice_iters=10)),
+]
 PAPER_RUNS = "v2_yaw_correction-epsV1"
 PAPER_ENS = "v2_baseline_ens"
 ENS_SUFFIX = "_ens"
@@ -105,7 +129,25 @@ LIMITS_H = {"morph": 1, "reference": 4, "smoke": 1, "smoke_ens": 1, "preflight":
             "item": 6, "ensemble": 4, "summary": 0.5}
 HB_STALE_S = 20 * 60
 
-_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Run-time estimate (01.12.2026), used for the ETA until a variant has its own
+# measured runs: status.json of 21.11.-01.12.2026, 512 px without clDice 55 runs,
+# mean 6745 s; with clDice 20 runs, mean 7374 s. Training time is assumed to
+# grow with the pixel count (x4 at img_size 1024); not measured.
+REF_RUN_S = 6745.0
+CLDICE_FACTOR = 7374.0 / 6745.0
+
+
+def expected_run_s(name, base_img_size=512, by_variant=None):
+    """Expected seconds for one run of a variant: mean of its own finished runs
+    if any, otherwise the reference scaled by clDice and pixel count."""
+    own = (by_variant or {}).get(name)
+    if own:
+        return float(np.mean(own))
+    ov = dict(VARIANTS)[name]
+    s = REF_RUN_S * (CLDICE_FACTOR if ov.get("region_loss") == "dice+cldice" else 1.0)
+    return s * (ov.get("img_size", base_img_size) / 512.0) ** 2
+
+_REPO =os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Windows status codes worth naming in the log
 _NTSTATUS = {
@@ -285,6 +327,50 @@ def _smoke_base(q, base, prepare=False):
 
 
 # ---------------------------------------------------------------------------
+# series C (01.12.2026): guards used by the children
+def _check_model_size(c):
+    """The checkpoint must have been trained at the size the config segments with
+    (a 1024 model must not be run at 512 or the other way round). Checkpoints
+    written before 01.12.2026 carry no img_size and pass."""
+    import torch
+    from . import paths
+    ck = torch.load(paths.checkpoint_path(c), map_location="cpu", weights_only=False)
+    trained = ck.get("img_size")
+    if trained is not None and int(trained) != int(c.model_size[0]):
+        raise ValueError(f"{paths.checkpoint_path(c)}: trained at img_size {trained}, "
+                         f"but this config segments at model_size {tuple(c.model_size)}")
+
+
+def _walls_without_stone(c):
+    """Walls whose RAW prediction has no stone pixel at all (only background)."""
+    import cv2
+    from . import paths
+    empty = []
+    for w in c.walls:
+        img = cv2.imread(paths.segmentation_raw_path(c, w), cv2.IMREAD_COLOR)
+        if img is None or not img.any():
+            empty.append(w)
+    return empty
+
+
+def _move_aside(c, tag):
+    """Rename the run's checkpoint and segmentation folders (<dir>_<tag>_<time>),
+    so the retry trains the run anew; nothing is deleted."""
+    from . import paths
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    moved = []
+    for d in (paths.checkpoint_dir(c), paths.segmentation_dir(c)):
+        if os.path.isdir(d):
+            dst = f"{d}_{tag}_{stamp}"
+            try:
+                os.rename(d, dst)
+                moved.append(dst)
+            except OSError as e:
+                log(f"(note) could not move {d} aside: {e!r}")
+    return moved
+
+
+# ---------------------------------------------------------------------------
 # children: one job each
 def _job_morph(q, base, a):
     from skimage.morphology import binary_closing as sk_closing
@@ -353,6 +439,7 @@ def _job_smoke(q, base, a):
     c = dataclasses.replace(_smoke_base(q, base), experiment_name=a.variant, run_number=1, **ov)
     log(f"[smoke] {a.variant}")
     train(c, force=True)
+    _check_model_size(c)
     segment(c, force=True)
     eval_run(c, os.path.join(paths.experiment_dir(c), "p2_eval"), _coco(q), do_roi=True,
              force=True, log=log)
@@ -367,11 +454,15 @@ def _job_smoke_ens(q, base, a):
     from .p2_summary import build_summary
     sbase = _smoke_base(q, base)
     ov = dict(VARIANTS)[a.variant]
-    c2 = dataclasses.replace(sbase, experiment_name=a.variant, run_number=2, **ov)
+    # the variant's own config (img_size / model_size!), not the base (01.12.2026)
+    sv = dataclasses.replace(sbase, experiment_name=a.variant, **ov)
+    c2 = dataclasses.replace(sv, run_number=2)
     train(c2, force=True)
-    run_ensemble(sbase, source_experiment=a.variant, out_experiment=a.variant + ENS_SUFFIX,
+    for r in (1, 2):
+        _check_model_size(dataclasses.replace(sv, run_number=r))
+    run_ensemble(sv, source_experiment=a.variant, out_experiment=a.variant + ENS_SUFFIX,
                  channel_variants=(7,), n_runs=2, force=True)
-    ce = dataclasses.replace(sbase, experiment_name=a.variant + ENS_SUFFIX, run_number=1)
+    ce = dataclasses.replace(sv, experiment_name=a.variant + ENS_SUFFIX, run_number=1)
     eval_run(ce, os.path.join(paths.experiment_dir(ce), "p2_eval"), _coco(q), do_roi=False,
              force=True, log=log)
     names = [n for n, _ in _variants(q)]
@@ -382,24 +473,36 @@ def _job_smoke_ens(q, base, a):
 
 
 def _job_preflight(q, base, a):
-    """Per-tile extras on ALL training tiles, exactly as train.py builds them."""
+    """Per-tile extras on ALL training tiles, exactly as train.py builds them for
+    the variant a.variant: its img_size, mask_downsample and tile_storage
+    (since 01.12.2026 one child per (extra, img_size, mask_downsample); before,
+    one child per extra at the base size for both targets)."""
     from .data import load_training_masks, encode_masks, border_weight_map, tile_roi
-    out = {}
-    for mode in ("gap_wins", "nearest"):
-        t0 = time.time()
-        masks_enc, _ = encode_masks(load_training_masks(base, mode))
-        t1 = time.time()
-        if a.extra == "wmap":
-            w = np.stack([border_weight_map(m, base.wmap_w0, base.wmap_sigma) for m in masks_enc])
-            info = {"max": round(float(w.max()), 3), "share_gt2": round(float((w > 2).mean()), 5)}
-        else:
-            r_t = int(round(base.cldice_roi_radius_px * base.img_size / base.window_size[0]))
-            r = np.stack([tile_roi(m, r_t) for m in masks_enc])
-            info = {"radius_cells": r_t, "roi_share": round(float(r.mean()), 4)}
-        info.update(tiles=int(len(masks_enc)), load_s=round(t1 - t0, 1), extra_s=round(time.time() - t1, 1))
-        log(f"[preflight] {a.extra} on {mode} targets: {info}")
-        out[mode] = info
-    return {"extra": a.extra, "per_mode": out}
+    from .train import encode_masks_uint8
+    c = _item_cfg(base, a.variant, 1)
+    t0 = time.time()
+    raw = load_training_masks(c)
+    masks_enc = encode_masks_uint8(raw) if c.tile_storage == "uint8" else encode_masks(raw)[0]
+    del raw
+    t1 = time.time()
+    n_px = 0
+    if a.extra == "wmap":
+        w_max, n_gt2 = 0.0, 0
+        for m in masks_enc:
+            w = border_weight_map(m, c.wmap_w0, c.wmap_sigma)
+            w_max, n_gt2, n_px = max(w_max, float(w.max())), n_gt2 + int((w > 2).sum()), n_px + w.size
+        info = {"max": round(w_max, 3), "share_gt2": round(n_gt2 / n_px, 5)}
+    else:
+        r_t = int(round(c.cldice_roi_radius_px * c.img_size / c.window_size[0]))
+        n_roi = 0
+        for m in masks_enc:
+            r = tile_roi(m, r_t)
+            n_roi, n_px = n_roi + int(np.count_nonzero(r)), n_px + r.size
+        info = {"radius_cells": r_t, "roi_share": round(n_roi / n_px, 4)}
+    info.update(img_size=c.img_size, mask_downsample=c.mask_downsample, tiles=int(len(masks_enc)),
+                load_s=round(t1 - t0, 1), extra_s=round(time.time() - t1, 1))
+    log(f"[preflight] {a.extra} for {a.variant} ({c.img_size} px, {c.mask_downsample}): {info}")
+    return {"extra": a.extra, "info": info}
 
 
 def _item_cfg(base, name, run):
@@ -414,8 +517,17 @@ def _job_item(q, base, a):
     c = _item_cfg(base, a.variant, a.run)
     trained = not os.path.exists(paths.checkpoint_path(c))
     t0 = time.time()
-    train(c)
+    train(c)  # stops with FloatingPointError on a non-finite loss (01.12.2026)
+    _check_model_size(c)
     segment(c)
+    # 01.12.2026: a run whose prediction has no stone pixel on some wall counts as
+    # failed (p2_gapwins_wmap run 1 of 21.-26.11. was empty and counted as done).
+    # Its folders are moved aside so the retry at the end trains it anew.
+    empty = _walls_without_stone(c)
+    if empty:
+        moved = _move_aside(c, "empty")
+        raise RuntimeError(f"empty prediction (no stone pixel) on {', '.join(empty)}; "
+                           f"moved aside: {moved or 'nothing'}")
     eval_run(c, os.path.join(paths.experiment_dir(c), "p2_eval"), _coco(q), do_roi=True, log=log)
     return {"trained": trained, "seconds": round(time.time() - t0, 1)}
 
@@ -425,9 +537,15 @@ def _job_ensemble(q, base, a):
     from .ensemble import run_ensemble
     from .p2_eval import eval_run
     n = a.variant
-    run_ensemble(base, source_experiment=n, out_experiment=n + ENS_SUFFIX,
-                 channel_variants=(7,), n_runs=int(q.get("n_runs", 5)))
-    ce = dataclasses.replace(base, experiment_name=n + ENS_SUFFIX, run_number=1)
+    n_runs = int(q.get("n_runs", 5))
+    # The variant's own config (01.12.2026): run_ensemble takes model_size and
+    # window_size from it; with the base config 1024 models were run at 512.
+    vc = _item_cfg(base, n, 1)
+    for r in range(1, n_runs + 1):
+        _check_model_size(dataclasses.replace(vc, run_number=r))
+    run_ensemble(vc, source_experiment=n, out_experiment=n + ENS_SUFFIX,
+                 channel_variants=(7,), n_runs=n_runs)
+    ce = dataclasses.replace(vc, experiment_name=n + ENS_SUFFIX, run_number=1)
     eval_run(ce, os.path.join(paths.experiment_dir(ce), "p2_eval"), _coco(q), do_roi=False, log=log)
     return {}
 
@@ -488,7 +606,7 @@ def _child_main(a):
     q = _load_q(a.cfg)
     base = _base_config(q)
     sum_dir = os.path.join(base.experiments_root, SUMMARY)
-    where = ":".join(str(x) for x in (a.job, a.variant or a.extra, a.run) if x not in (None, ""))
+    where = ":".join(str(x) for x in (a.job, a.extra, a.variant, a.run) if x not in (None, ""))
     hb_stop = threading.Event()
     every = min(60.0, max(1.0, float(q.get("hb_stale_s", HB_STALE_S)) / 4))
     threading.Thread(target=_child_heartbeat,
@@ -852,24 +970,37 @@ def run(queue_cfg_path):
             return finish(1, phase="smoke_failed", smoke="FAILED: every variant failed",
                           excluded_variants=excluded)
         smoke_notes = []
-        ok, info = _spawn(ctx, "smoke_ens", "smoke ensemble", variant=survivors[0])
-        if not ok:
-            smoke_notes.append(f"ensemble/summary smoke failed: {info['why']}")
+        # one smoke ensemble per network size among the survivors (01.12.2026):
+        # the 1024 ensemble path differs from the 512 one
+        reps = {}
+        for n in survivors:
+            reps.setdefault(_item_cfg(base, n, 1).img_size, n)
+        for img, n in reps.items():
+            st.set(current=f"smoke ensemble {n}", current_since=_now())
+            ok, info = _spawn(ctx, "smoke_ens", f"smoke ensemble {n}", variant=n)
+            if not ok:
+                smoke_notes.append(f"ensemble/summary smoke ({img} px) failed: {info['why']}")
+        # per-tile extras on all tiles, one child per (extra, img_size, mask_downsample)
+        # as the selected variants use them; a failure leaves out exactly those variants
         preflight = {}
-        needs = {"wmap": [n for n, ov in variants if ov.get("weight_map")],
-                 "roi": [n for n, ov in variants if ov.get("region_loss") == "dice+cldice"]}
-        for extra, users in needs.items():
-            users = [n for n in users if n not in excluded]
-            if not users:
-                continue
-            st.set(current=f"preflight {extra}", current_since=_now())
-            ok, info = _spawn(ctx, "preflight", f"preflight {extra}", extra=extra)
-            if ok:
-                preflight[extra] = info["result"].get("per_mode")
-            else:
-                preflight[extra] = f"FAILED: {info['why']}"
-                for n in users:
-                    excluded[n] = f"preflight {extra} on all tiles: {info['why']}"
+        needs = {"wmap": lambda ov: bool(ov.get("weight_map")),
+                 "roi": lambda ov: ov.get("region_loss") == "dice+cldice"}
+        for extra, uses in needs.items():
+            groups = {}
+            for n, ov in variants:
+                if n not in excluded and uses(ov):
+                    c = _item_cfg(base, n, 1)
+                    groups.setdefault((c.img_size, c.mask_downsample), []).append(n)
+            for (img, mode), users in groups.items():
+                key = f"{extra} {img}/{mode}"
+                st.set(current=f"preflight {key}", current_since=_now())
+                ok, info = _spawn(ctx, "preflight", f"preflight {key}", variant=users[0], extra=extra)
+                if ok:
+                    preflight[key] = info["result"].get("info")
+                else:
+                    preflight[key] = f"FAILED: {info['why']}"
+                    for n in users:
+                        excluded[n] = f"preflight {key} on all tiles: {info['why']}"
         survivors = [n for n in names if n not in excluded]
         if not survivors:
             return finish(1, phase="smoke_failed", smoke="FAILED: every variant failed",
@@ -897,15 +1028,23 @@ def run(queue_cfg_path):
     durations = [float(x) for x in (st.d.get("durations_s") or [])]
     if not durations and st.d.get("mean_hours_per_run"):  # status written by the first queue version
         durations = [float(st.d["mean_hours_per_run"]) * 3600] * max(1, int(st.d.get("items_done") or 1))
+    # 01.12.2026: durations per variant; the ETA sums the expected time of every
+    # open run (own mean once measured, else REF_RUN_S scaled), since 2 h and
+    # 8 h runs are mixed in one queue
+    by_variant = {k: [float(x) for x in v] for k, v in (st.d.get("durations_by_variant") or {}).items()}
     failed = {}  # (run, name) -> reason
+
+    def expected_h():
+        return {n: round(expected_run_s(n, base.img_size, by_variant) / 3600, 2) for n, _ in active}
 
     def progress():
         done = sum(is_done(r, n) for r, n in all_items)
-        rest = sum(not is_done(r, n) for r, n in items)
-        eta = None
-        if durations:
-            eta = (datetime.now() + timedelta(seconds=rest * float(np.mean(durations)))).strftime("%Y-%m-%d %H:%M")
-        return done, rest, eta
+        open_items = [(r, n) for r, n in items if not is_done(r, n)]
+        rest_s = sum(expected_run_s(n, base.img_size, by_variant) for _, n in open_items)
+        eta = (datetime.now() + timedelta(seconds=rest_s)).strftime("%Y-%m-%d %H:%M")
+        return done, len(open_items), eta
+
+    st.set(expected_h=expected_h(), eta=progress()[2])
 
     def main_pass(todo, label):
         for r, n in todo:
@@ -927,12 +1066,14 @@ def run(queue_cfg_path):
                 failed.pop((r, n), None)
                 if info["result"].get("trained"):
                     durations.append(info["seconds"])
+                    by_variant.setdefault(n, []).append(info["seconds"])
             else:
                 failed[(r, n)] = info["why"]
             done, rest, eta = progress()
             st.set(items_total=len(all_items), items_done=done,
                    items_failed=[f"{a} run{b}: {why}" for (b, a), why in failed.items()],
-                   eta=eta, durations_s=durations,
+                   eta=eta, durations_s=durations, durations_by_variant=by_variant,
+                   expected_h=expected_h(),
                    mean_hours_per_run=round(float(np.mean(durations)) / 3600, 2) if durations else None)
             summary()
         return True
