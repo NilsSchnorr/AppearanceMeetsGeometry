@@ -1,32 +1,21 @@
 {
   "phase": "6_done",
-  "pid": 29436,
+  "pid": 7448,
   "started": "2026-11-20 17:40:43",
-  "last_start": "2026-11-21 12:58:14",
+  "last_start": "2026-11-30 19:34:39",
   "variants": [
-    "p2_gapwins",
-    "p2_gapwins_bgw3",
-    "p2_gapwins_bgw5",
-    "p2_gapwins_wmap",
-    "p2_gapwins_tversky",
-    "p2_gapwins_focal",
-    "p2_gapwins_cldice",
-    "p2_bgw3",
-    "p2_bgw5",
-    "p2_wmap",
-    "p2_tversky",
-    "p2_focal",
-    "p2_cldice"
+    "p2_gapwins_cldice_s15",
+    "p2_gapwins_cldice_s20"
   ],
   "n_runs": 5,
-  "updated": "2026-11-26 12:27:19",
+  "updated": "2026-12-01 16:25:51",
   "checks": {
     "tiles": {
       "ortho": 2149,
       "normalmap": 2149,
       "mask": 2149
     },
-    "free_gb": 1020,
+    "free_gb": 1022,
     "notes": []
   },
   "morph": "fast (identical)",
@@ -40,60 +29,33 @@
   },
   "smoke": "passed",
   "smoke_seconds": {
-    "p2_gapwins": 45.0,
-    "p2_gapwins_bgw3": 25.0,
-    "p2_gapwins_bgw5": 25.0,
-    "p2_gapwins_wmap": 35.0,
-    "p2_gapwins_tversky": 40.0,
-    "p2_gapwins_focal": 40.0,
-    "p2_gapwins_cldice": 40.0,
-    "p2_bgw3": 25.0,
-    "p2_bgw5": 25.0,
-    "p2_wmap": 35.0,
-    "p2_tversky": 40.0,
-    "p2_focal": 40.0,
-    "p2_cldice": 45.0
+    "p2_gapwins_cldice_s15": 40.0,
+    "p2_gapwins_cldice_s20": 35.0
   },
   "current": null,
-  "current_since": "2026-11-26 12:21:19",
-  "items_total": 65,
-  "items_done": 65,
+  "current_since": "2026-12-01 16:19:56",
+  "items_total": 10,
+  "items_done": 10,
   "items_failed": [],
-  "eta": "2026-11-26 11:10",
-  "mean_hours_per_run": 1.9,
+  "eta": "2026-12-01 16:14",
+  "mean_hours_per_run": 1.92,
   "process_model": "one child per step",
   "excluded_variants": {},
   "preflight": {
-    "wmap": {
-      "gap_wins": {
-        "max": 10.231,
-        "share_gt2": 0.02085,
-        "tiles": 2149,
-        "load_s": 36.7,
-        "extra_s": 15.0
-      },
-      "nearest": {
-        "max": 10.231,
-        "share_gt2": 0.01707,
-        "tiles": 2149,
-        "load_s": 32.5,
-        "extra_s": 15.2
-      }
-    },
     "roi": {
       "gap_wins": {
         "radius_cells": 18,
         "roi_share": 0.4755,
         "tiles": 2149,
-        "load_s": 35.1,
-        "extra_s": 25.4
+        "load_s": 36.3,
+        "extra_s": 25.6
       },
       "nearest": {
         "radius_cells": 18,
         "roi_share": 0.4767,
         "tiles": 2149,
-        "load_s": 32.8,
-        "extra_s": 26.4
+        "load_s": 32.4,
+        "extra_s": 24.7
       }
     }
   },
@@ -162,8 +124,18 @@
     6822.4,
     6757.5,
     6727.2,
-    7367.3
+    7367.3,
+    7402.5,
+    7392.7,
+    7387.5,
+    7387.4,
+    7387.8,
+    7397.6,
+    7402.5,
+    7412.7,
+    7427.5,
+    7372.7
   ],
-  "finished": "2026-11-26 12:27:19",
+  "finished": "2026-12-01 16:25:51",
   "ensembles_failed": {}
 }
