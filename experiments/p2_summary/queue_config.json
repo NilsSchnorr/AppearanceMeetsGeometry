@@ -58,14 +58,24 @@
     "cldice_iters": 5,
     "cldice_roi_radius_px": 45,
     "cldice_scale": 1.0,
+    "accum_steps": 1,
+    "tile_storage": "float32",
     "eval_type": "roi"
   },
   "n_runs": 5,
   "coco_json": "C:\\Users\\admin\\Desktop\\AmG-Artikel2025\\PaperVersion2\\V2-3_NewNormalmaps_tiltON_epsV1\\2025_AmG_TrainingTestingDataCompress\\2025-08-10.json",
   "smoke_wall": "wall3",
   "smoke_tiles": 32,
+  "limits_h": {
+    "item": 12,
+    "ensemble": 8
+  },
   "variants": [
-    "p2_gapwins_cldice_s15",
-    "p2_gapwins_cldice_s20"
+    "p2_wmap_cldice",
+    "p2_gapwins_wmap_cldice",
+    "p2_bgw8",
+    "p2_f1024",
+    "p2_f1024_gapwins",
+    "p2_f1024_gapwins_cldice"
   ]
 }
