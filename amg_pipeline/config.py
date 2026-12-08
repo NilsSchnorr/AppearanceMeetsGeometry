@@ -47,6 +47,9 @@ Fields are labelled by which review step first needs them:
   P2 series C (01.12.2026, factor 1280 -> 1024), both defaulted to the published
   recipe: accum_steps (gradient accumulation), tile_storage (training tiles kept
   as uint8 in RAM); see train.py.
+  P2 probe C (08.12.2026): resume_from -> "" (train on from the checkpoint of
+  the same run in another experiment: weights, Adam state and history; ""
+  trains from scratch exactly as before); see train.py.
 
   RESERVED (key present + validated, logic intentionally NOT implemented yet;
   setting them raises a clear error so they can't be used by accident):
@@ -135,6 +138,9 @@ class RunConfig:
                                        # effective batch = batch_size * accum_steps (1 = paper)
     tile_storage: str = "float32"      # "float32" (paper: tiles held as float32 / 255) |
                                        # "uint8": tiles stay uint8 in RAM, / 255 per batch
+    # Probe C (08.12.2026): train on from <experiments_root>/<resume_from>/checkpoints/<run_id>/
+    # model.pth (same run, same recipe) up to n_epochs; "" = from scratch (paper).
+    resume_from: str = ""
 
     # ---- RESERVED (not implemented yet) -----------------------------------
     eval_type: str = "roi"              # Step 5
@@ -191,6 +197,10 @@ class RunConfig:
             raise ValueError(f"accum_steps must be an int >= 1; got {self.accum_steps!r}")
         if self.tile_storage not in ("float32", "uint8"):
             raise ValueError(f"tile_storage must be float32/uint8; got {self.tile_storage!r}")
+        if not isinstance(self.resume_from, str):
+            raise ValueError(f"resume_from must be an experiment name (str); got {self.resume_from!r}")
+        if self.resume_from and self.resume_from == self.experiment_name:
+            raise ValueError("resume_from must name another experiment than experiment_name")
         # Reserved-feature guards: fail loudly rather than silently misbehave.
         if self.eval_type != "roi":
             raise NotImplementedError(

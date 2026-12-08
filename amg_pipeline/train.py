@@ -37,6 +37,21 @@ P2 series C (01.12.2026, factor 1280 -> 1024; both defaults = published recipe):
   (FloatingPointError naming epoch and batch); with a finite loss nothing
   changes.
 
+P2 probe C (08.12.2026; default resume_from="" = from scratch, as before):
+  resume_from=<experiment>  train on from <experiments_root>/<experiment>/
+                        checkpoints/<run_id>/model.pth (the same run) up to
+                        n_epochs: weights, Adam state, history and the best-val
+                        weights (model_best.pth) are taken over, the epochs
+                        continue (e.g. 301..400). The source's config.json must
+                        have the same training recipe (fields RESUME_RECIPE and
+                        the tile folders), its epoch must be below n_epochs, and
+                        only lr_schedule="constant" is allowed (no scheduler
+                        state is saved). With a constant learning rate this is
+                        the same as one longer run, except for the random order:
+                        shuffle and dropout restart from seed + start epoch (the
+                        RNG state is not in the checkpoint). Checks run before
+                        the tiles are loaded, so a missing source fails at once.
+
 SEEDING (per the agreed plan):
   config.seed drives torch.manual_seed / np.random.seed and reproduces the
   original cudnn settings (deterministic=True alongside benchmark=True, exactly
@@ -48,6 +63,8 @@ SEEDING (per the agreed plan):
   change.
 """
 
+import dataclasses
+import json
 import math
 import os
 import numpy as np
@@ -65,12 +82,92 @@ from .data import (load_training_tiles, encode_masks, make_quarry_oversampling_w
                    CLASS_NAMES, CLASS_COLORS_RGB, border_weight_map, tile_roi)
 from .augment import PhotometricAugment
 from .p2_losses import build_p2_loss
+from .config import make_run_id
 from . import paths
 
 # P2 (Nov 2026): config fields recorded in the checkpoint for provenance.
 P2_FIELDS = ("mask_downsample", "bg_ce_weight", "pixel_loss", "focal_gamma",
              "weight_map", "wmap_w0", "wmap_sigma", "region_loss", "tversky_stone_fp",
              "cldice_lambda", "cldice_iters", "cldice_roi_radius_px", "cldice_scale")
+
+# Probe C (08.12.2026): what must be equal between a run and the run it trains on from.
+RESUME_RECIPE = ("channels", "run_number", "seed", "batch_size", "lr", "img_size", "width_mult",
+                 "ce_weight", "use_weighted_sampler", "sampler_weight", "train_fraction", "norm",
+                 "photo_aug", "lr_schedule", "accum_steps", "tile_storage") + P2_FIELDS
+RESUME_PATHS = ("ortho_dir", "normalmap_dir", "mask_dir")
+
+
+def resume_source_dir(config):
+    """Checkpoint folder of the same run in the experiment config.resume_from."""
+    return os.path.join(config.experiments_root, config.resume_from, "checkpoints",
+                        make_run_id(config))
+
+
+def _check_resume(config):
+    """Probe C: everything about the source run that can be checked before the
+    tiles are loaded. Returns the source folder, checkpoint path and checkpoint."""
+    src_dir = resume_source_dir(config)
+    ckpt_path = os.path.join(src_dir, "model.pth")
+    cfg_path = os.path.join(src_dir, "config.json")
+    where = f"resume_from={config.resume_from!r}"
+    if not os.path.exists(ckpt_path):
+        raise FileNotFoundError(f"{where}: no checkpoint {ckpt_path} (train that run first)")
+    if not os.path.exists(cfg_path):
+        raise FileNotFoundError(f"{where}: no config.json next to {ckpt_path}")
+    if config.lr_schedule != "constant":
+        raise NotImplementedError(f"{where} needs lr_schedule='constant' (no scheduler state is saved)")
+    with open(cfg_path, encoding="utf-8") as f:
+        src = json.load(f)
+    defaults = {fl.name: fl.default for fl in dataclasses.fields(type(config))
+                if fl.default is not dataclasses.MISSING}
+    diffs = []
+    for k in RESUME_RECIPE:
+        a, b = src.get(k, defaults.get(k)), getattr(config, k)
+        if a != b:
+            diffs.append(f"{k}: source {a!r} / this run {b!r}")
+    for k in RESUME_PATHS:
+        a, b = src.get(k, "") or "", getattr(config, k) or ""
+        if os.path.normcase(os.path.normpath(a)) != os.path.normcase(os.path.normpath(b)):
+            diffs.append(f"{k}: source {a!r} / this run {b!r}")
+    if diffs:
+        raise ValueError(f"{where}: training recipe differs from the source run: " + "; ".join(diffs))
+    ck = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    for k in ("model_state_dict", "optimizer_state_dict", "epoch"):
+        if k not in ck:
+            raise ValueError(f"{where}: {ckpt_path} has no {k!r}")
+    if ck.get("img_size") is not None and int(ck["img_size"]) != int(config.img_size):
+        raise ValueError(f"{where}: source trained at img_size {ck['img_size']}, this run {config.img_size}")
+    start = int(ck["epoch"])
+    if start >= config.n_epochs:
+        raise ValueError(f"{where}: source is at epoch {start}, n_epochs={config.n_epochs} adds nothing")
+    return {"dir": src_dir, "ckpt": ckpt_path, "ck": ck, "start": start}
+
+
+def _load_resume(res, model, optimizer, history):
+    """Probe C: weights + Adam state into the freshly built model/optimizer; the
+    source's history and best-val weights. Returns (start_epoch, history, best)."""
+    ck = res["ck"]
+    model.load_state_dict(ck["model_state_dict"])
+    optimizer.load_state_dict(ck["optimizer_state_dict"])  # moves the Adam moments to the device
+    start = res["start"]
+    old = ck.get("history") or {}
+    for k in history:
+        v = [float(x) for x in (old.get(k) or [])]
+        if len(v) != start:
+            print(f"[resume] (note) source history {k!r} has {len(v)} of {start} epochs; padded with NaN")
+            v = (v + [float("nan")] * start)[:start]
+        history[k] = v
+    best = (float("-inf"), -1, None)
+    bp = os.path.join(res["dir"], "model_best.pth")
+    if ck.get("best_epoch") is not None and os.path.exists(bp):
+        bk = torch.load(bp, map_location="cpu", weights_only=False)
+        if int(bk.get("epoch", -1)) == int(ck["best_epoch"]):
+            best = (float(ck["best_val_iou"]), int(ck["best_epoch"]),
+                    {k: v.detach().cpu().clone() for k, v in bk["model_state_dict"].items()})
+    if best[2] is None:
+        print("[resume] (note) no matching model_best.pth in the source; best-val tracking starts anew")
+    del res["ck"]
+    return start, history, best
 
 
 def encode_masks_uint8(masks):
@@ -147,6 +244,8 @@ def train(config, force=False):
     if os.path.exists(ckpt_path) and not force:
         print(f"[skip-if-exists] checkpoint present, skipping training: {ckpt_path}")
         return {"status": "skipped", "checkpoint": ckpt_path}
+    # Probe C (08.12.2026): check the source before loading any tiles
+    resume = _check_resume(config) if getattr(config, "resume_from", "") else None
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     _set_seed(config.seed)
@@ -303,6 +402,15 @@ def train(config, force=False):
     # instrumentation, evaluated separately via checkpoint_filename.
     best_val_iou, best_epoch, best_state = float("-inf"), -1, None
 
+    # Probe C (08.12.2026): train on from the source run (see module docstring)
+    start_epoch = 0
+    if resume is not None:
+        start_epoch, history, (best_val_iou, best_epoch, best_state) = _load_resume(
+            resume, model, optimizer, history)
+        _set_seed(config.seed + start_epoch)  # new shuffle/dropout stream for the added epochs
+        print(f"[resume] from {resume['ckpt']} at epoch {start_epoch} -> {config.n_epochs} "
+              f"| best so far: epoch {best_epoch}, val IoU {best_val_iou:.4f}")
+
     # Gradient accumulation (series C): groups of `accum` consecutive batches.
     # Batch sizes are fixed (drop_last=False): batch_size each, the last one the
     # rest; a group's tile count scales its batch losses. accum=1 -> as before.
@@ -313,7 +421,7 @@ def train(config, force=False):
     n_groups = len(group_tiles)
 
     print(f"Starting training at {datetime.now():%Y-%m-%d %H:%M:%S}")
-    for epoch in range(config.n_epochs):
+    for epoch in range(start_epoch, config.n_epochs):
         model.train()
         tr_loss = tr_correct = tr_total = tr_iou = 0.0
         it = tqdm(train_loader, desc=f"Epoch {epoch+1}/{config.n_epochs}") if epoch % 10 == 0 else train_loader
@@ -405,6 +513,9 @@ def train(config, force=False):
         "accum_steps": accum,
         "tile_storage": getattr(config, "tile_storage", "float32"),
     }
+    if resume is not None:  # probe C: provenance of a run trained on from another
+        common["resume"] = {"experiment": config.resume_from, "checkpoint": resume["ckpt"],
+                            "start_epoch": start_epoch}
     torch.save({
         "epoch": config.n_epochs,
         "model_state_dict": model.state_dict(),

@@ -51,6 +51,15 @@ Phases (all resume-safe: a restart only does what is still missing)
 Series C (01.12.2026): factor 1280 -> 1024 (F1024), series B (weight map +
 clDice), background weight 8; ETA from the expected time per variant.
 
+Probe C (08.12.2026): was 1024 only undertrained after 300 epochs? Run 1 of
+p2_f1024 (paper recipe at 1024) and of p2_f1024_gapwins_cldice is trained on
+to 400, 500 and 600 epochs, each step a variant of its own that starts from the
+previous one's checkpoint (config resume_from; train.py). The two chains are
+interleaved (both at 400, then both at 500, then both at 600). Probe variants
+(PROBE_RUNS) run only the runs listed there and get no ensemble. Their smoke
+test trains the chain in p2_smoke: a missing source is trained there first,
+then one epoch more.
+
 Files in <experiments_root>/p2_summary/:
   status.json         phase, progress, ETA, failures (read by the notebook)
   heartbeat.txt       time stamp of the queue process, refreshed every minute
@@ -117,6 +126,32 @@ VARIANTS += [
     ("p2_f1024_gapwins_cldice", dict(F1024, mask_downsample="gap_wins", region_loss="dice+cldice",
                                      cldice_iters=10)),
 ]
+# Probe C (08.12.2026): run 1 of p2_f1024 (paper recipe at 1024, the baseline)
+# and of p2_f1024_gapwins_cldice (300 epochs each) trained on, 100 epochs per
+# step, each step evaluated on wall1-4. Same recipe as the source (train.py
+# checks it); only n_epochs and the source differ. Interleaved: queue order is
+# the order below (all are run 1, so one round).
+_F1024_PAPER = dict(VARIANTS)["p2_f1024"]
+_F1024_CL = dict(VARIANTS)["p2_f1024_gapwins_cldice"]
+VARIANTS += [
+    ("p2_f1024_e400",                dict(_F1024_PAPER, n_epochs=400, resume_from="p2_f1024")),
+    ("p2_f1024_gapwins_cldice_e400", dict(_F1024_CL, n_epochs=400, resume_from="p2_f1024_gapwins_cldice")),
+    ("p2_f1024_e500",                dict(_F1024_PAPER, n_epochs=500, resume_from="p2_f1024_e400")),
+    ("p2_f1024_gapwins_cldice_e500", dict(_F1024_CL, n_epochs=500, resume_from="p2_f1024_gapwins_cldice_e400")),
+    ("p2_f1024_e600",                dict(_F1024_PAPER, n_epochs=600, resume_from="p2_f1024_e500")),
+    ("p2_f1024_gapwins_cldice_e600", dict(_F1024_CL, n_epochs=600, resume_from="p2_f1024_gapwins_cldice_e500")),
+]
+# Variants that run only some runs and get no ensemble (probe C).
+PROBE_RUNS = {n: (1,) for n in ("p2_f1024_e400", "p2_f1024_e500", "p2_f1024_e600",
+                                "p2_f1024_gapwins_cldice_e400", "p2_f1024_gapwins_cldice_e500",
+                                "p2_f1024_gapwins_cldice_e600")}
+
+
+def runs_for(name, n_runs):
+    """Run numbers the queue trains for a variant (probe variants: only PROBE_RUNS)."""
+    return tuple(PROBE_RUNS.get(name, range(1, n_runs + 1)))
+
+
 PAPER_RUNS = "v2_yaw_correction-epsV1"
 PAPER_ENS = "v2_baseline_ens"
 ENS_SUFFIX = "_ens"
@@ -137,13 +172,24 @@ REF_RUN_S = 6745.0
 CLDICE_FACTOR = 7374.0 / 6745.0
 
 
-def expected_run_s(name, base_img_size=512, by_variant=None):
+def expected_run_s(name, base_img_size=512, by_variant=None, base_epochs=300):
     """Expected seconds for one run of a variant: mean of its own finished runs
-    if any, otherwise the reference scaled by clDice and pixel count."""
+    if any, otherwise the reference scaled by clDice and pixel count. A variant
+    that trains on from another (probe C) gets the share of the epochs it adds
+    of the expected time of the first variant in its chain."""
     own = (by_variant or {}).get(name)
     if own:
         return float(np.mean(own))
-    ov = dict(VARIANTS)[name]
+    vs = dict(VARIANTS)
+    ov = vs[name]
+    if ov.get("resume_from"):
+        root = name
+        while vs[root].get("resume_from"):
+            root = vs[root]["resume_from"]
+        src_epochs = vs[ov["resume_from"]].get("n_epochs", base_epochs)
+        added = ov.get("n_epochs", base_epochs) - src_epochs
+        return expected_run_s(root, base_img_size, by_variant, base_epochs) * added / vs[root].get(
+            "n_epochs", base_epochs)
     s = REF_RUN_S * (CLDICE_FACTOR if ov.get("region_loss") == "dice+cldice" else 1.0)
     return s * (ov.get("img_size", base_img_size) / 512.0) ** 2
 
@@ -430,6 +476,25 @@ def _job_reference(q, base, a):
     return {"reference_check": ref_check}
 
 
+def _smoke_resume_cfg(q, base, c):
+    """Probe C smoke test: the source of c (same run) must exist in p2_smoke; a
+    missing one is trained there first (its own source first, if it has one),
+    an existing one is used as it is. Returns c with n_epochs = source epoch + 1."""
+    import torch
+    from . import paths
+    from .train import train
+    src = c.resume_from
+    sc = dataclasses.replace(_smoke_base(q, base), experiment_name=src, run_number=c.run_number,
+                             **dict(VARIANTS)[src])
+    if not os.path.exists(paths.checkpoint_path(sc)):
+        if sc.resume_from:
+            sc = _smoke_resume_cfg(q, base, sc)
+        log(f"[smoke] {c.experiment_name}: training its source {src} first")
+        train(sc)
+    ep = int(torch.load(paths.checkpoint_path(sc), map_location="cpu", weights_only=False)["epoch"])
+    return dataclasses.replace(c, n_epochs=ep + 1)
+
+
 def _job_smoke(q, base, a):
     from . import paths
     from .train import train
@@ -438,6 +503,8 @@ def _job_smoke(q, base, a):
     ov = dict(VARIANTS)[a.variant]
     c = dataclasses.replace(_smoke_base(q, base), experiment_name=a.variant, run_number=1, **ov)
     log(f"[smoke] {a.variant}")
+    if c.resume_from:  # probe C: train on from the source, one epoch
+        c = _smoke_resume_cfg(q, base, c)
     train(c, force=True)
     _check_model_size(c)
     segment(c, force=True)
@@ -974,6 +1041,8 @@ def run(queue_cfg_path):
         # the 1024 ensemble path differs from the 512 one
         reps = {}
         for n in survivors:
+            if n in PROBE_RUNS:  # probe C: no ensembles for probe variants
+                continue
             reps.setdefault(_item_cfg(base, n, 1).img_size, n)
         for img, n in reps.items():
             st.set(current=f"smoke ensemble {n}", current_since=_now())
@@ -1013,8 +1082,8 @@ def run(queue_cfg_path):
     active = [(n, ov) for n, ov in variants if n not in excluded]
 
     # ---- 4 main queue -----------------------------------------------------
-    items = [(r, n) for r in range(1, n_runs + 1) for n, _ in active]
-    all_items = [(r, n) for r in range(1, n_runs + 1) for n in names]
+    items = [(r, n) for r in range(1, n_runs + 1) for n, _ in active if r in runs_for(n, n_runs)]
+    all_items = [(r, n) for r in range(1, n_runs + 1) for n in names if r in runs_for(n, n_runs)]
 
     def is_done(r, n):
         c = _item_cfg(base, n, r)
@@ -1035,12 +1104,13 @@ def run(queue_cfg_path):
     failed = {}  # (run, name) -> reason
 
     def expected_h():
-        return {n: round(expected_run_s(n, base.img_size, by_variant) / 3600, 2) for n, _ in active}
+        return {n: round(expected_run_s(n, base.img_size, by_variant, base.n_epochs) / 3600, 2)
+                for n, _ in active}
 
     def progress():
         done = sum(is_done(r, n) for r, n in all_items)
         open_items = [(r, n) for r, n in items if not is_done(r, n)]
-        rest_s = sum(expected_run_s(n, base.img_size, by_variant) for _, n in open_items)
+        rest_s = sum(expected_run_s(n, base.img_size, by_variant, base.n_epochs) for _, n in open_items)
         eta = (datetime.now() + timedelta(seconds=rest_s)).strftime("%Y-%m-%d %H:%M")
         return done, len(open_items), eta
 
@@ -1091,6 +1161,9 @@ def run(queue_cfg_path):
     for n, ov in active:
         if os.path.exists(stop_file):
             return finish(0, phase="stopped", current=None)
+        if n in PROBE_RUNS:
+            log(f"[ensemble] {n}: probe variant (runs {list(PROBE_RUNS[n])}) -> no ensemble")
+            continue
         if not all(os.path.exists(paths.checkpoint_path(_item_cfg(base, n, r))) for r in range(1, n_runs + 1)):
             log(f"[ensemble] {n}: not all {n_runs} runs present -> skipped")
             continue
