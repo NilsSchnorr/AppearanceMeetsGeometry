@@ -60,6 +60,7 @@
     "cldice_scale": 1.0,
     "accum_steps": 1,
     "tile_storage": "float32",
+    "resume_from": "",
     "eval_type": "roi"
   },
   "n_runs": 5,
@@ -71,11 +72,11 @@
     "ensemble": 8
   },
   "variants": [
-    "p2_wmap_cldice",
-    "p2_gapwins_wmap_cldice",
-    "p2_bgw8",
-    "p2_f1024",
-    "p2_f1024_gapwins",
-    "p2_f1024_gapwins_cldice"
+    "p2_f1024_e400",
+    "p2_f1024_gapwins_cldice_e400",
+    "p2_f1024_e500",
+    "p2_f1024_gapwins_cldice_e500",
+    "p2_f1024_e600",
+    "p2_f1024_gapwins_cldice_e600"
   ]
 }

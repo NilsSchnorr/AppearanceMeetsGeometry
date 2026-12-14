@@ -1,6 +1,6 @@
 # P2 – Fugenläufe: Zusammenfassung
 
-Automatisch erzeugt am 07.12.2026 13:07. Vergleich mit dem veröffentlichten 7-Kanal-Modell. In Klammern die Differenz; ▲/▼ = besser/schlechter jenseits der Rauschgrenze von 0,02. Alle Werte über alle vier Testmauern (AllWalls). Vorläufig, nicht interpretiert.
+Automatisch erzeugt am 09.12.2026 06:17. Vergleich mit dem veröffentlichten 7-Kanal-Modell. In Klammern die Differenz; ▲/▼ = besser/schlechter jenseits der Rauschgrenze von 0,02. Alle Werte über alle vier Testmauern (AllWalls). Vorläufig, nicht interpretiert.
 
 ## Je Lauf (Mittel über die fertigen Läufe)
 
@@ -28,13 +28,21 @@ Automatisch erzeugt am 07.12.2026 13:07. Vergleich mit dem veröffentlichten 7-K
 | p2_f1024 | 5 | 0,549 (-0,018) | 0,455 (-0,027▼) | 0,584 (-0,032▼) | 0,675 (-0,016) | 0,554 (-0,065▼) | 0,401 (+0,074▼) | 0,020 (+0,000) | 0,022 (-0,003) |
 | p2_f1024_gapwins | 5 | 0,547 (-0,021▼) | 0,473 (-0,010) | 0,583 (-0,033▼) | 0,714 (+0,023▲) | 0,623 (+0,003) | 0,329 (+0,003) | 0,020 (+0,000) | 0,026 (+0,001) |
 | p2_f1024_gapwins_cldice | 5 | 0,526 (-0,041▼) | 0,493 (+0,010) | 0,619 (+0,002) | 0,707 (+0,016) | 0,719 (+0,099▲) | 0,235 (-0,091▲) | 0,021 (+0,001) | 0,025 (+0,001) |
+| p2_f1024_e400 | 1 | 0,551 (-0,016) | 0,455 (-0,028▼) | 0,588 (-0,028▼) | 0,667 (-0,024▼) | 0,579 (-0,041▼) | 0,379 (+0,052▼) | 0,015 (-0,005) | 0,022 (-0,002) |
+| p2_f1024_gapwins_cldice_e400 | 1 | 0,493 (-0,074▼) | 0,489 (+0,007) | 0,611 (-0,005) | 0,710 (+0,019) | 0,753 (+0,133▲) | 0,204 (-0,123▲) | 0,023 (+0,003) | 0,028 (+0,004) |
+| p2_f1024_e500 | 1 | 0,535 (-0,032▼) | 0,395 (-0,088▼) | 0,490 (-0,127▼) | 0,671 (-0,020▼) | 0,609 (-0,011) | 0,335 (+0,008) | 0,021 (+0,001) | 0,044 (+0,019) |
+| p2_f1024_gapwins_cldice_e500 | 1 | 0,527 (-0,040▼) | 0,489 (+0,007) | 0,612 (-0,005) | 0,709 (+0,018) | 0,730 (+0,110▲) | 0,217 (-0,109▲) | 0,020 (-0,000) | 0,028 (+0,003) |
+| p2_f1024_e600 | 1 | 0,526 (-0,041▼) | 0,447 (-0,036▼) | 0,563 (-0,054▼) | 0,685 (-0,006) | 0,644 (+0,024▲) | 0,294 (-0,032▲) | 0,021 (+0,001) | 0,031 (+0,007) |
+| p2_f1024_gapwins_cldice_e600 | 1 | 0,539 (-0,028▼) | 0,485 (+0,003) | 0,615 (-0,001) | 0,696 (+0,005) | 0,756 (+0,136▲) | 0,187 (-0,139▲) | 0,020 (-0,000) | 0,026 (+0,001) |
+
+Noch nicht alle 5 Läufe: p2_f1024_e400 (1), p2_f1024_gapwins_cldice_e400 (1), p2_f1024_e500 (1), p2_f1024_gapwins_cldice_e500 (1), p2_f1024_e600 (1), p2_f1024_gapwins_cldice_e600 (1)
 
 Kurz (je Lauf):
 
 - Stein und Fuge zugleich besser: p2_gapwins_cldice
 - Fuge besser, Stein nicht schlechter: p2_gapwins_focal, p2_cldice, p2_gapwins_cldice_s15, p2_gapwins_cldice_s20, p2_wmap_cldice, p2_gapwins_wmap_cldice
-- Mehr Steine allein, ohne mehr Zerfallen: p2_gapwins, p2_gapwins_bgw3, p2_gapwins_bgw5, p2_gapwins_tversky, p2_gapwins_cldice, p2_bgw3, p2_bgw5, p2_wmap, p2_cldice, p2_gapwins_cldice_s15, p2_gapwins_cldice_s20, p2_wmap_cldice, p2_gapwins_wmap_cldice, p2_bgw8, p2_f1024_gapwins_cldice
-- Stein-IoU schlechter: p2_gapwins_wmap, p2_f1024_gapwins, p2_f1024_gapwins_cldice
+- Mehr Steine allein, ohne mehr Zerfallen: p2_gapwins, p2_gapwins_bgw3, p2_gapwins_bgw5, p2_gapwins_tversky, p2_gapwins_cldice, p2_bgw3, p2_bgw5, p2_wmap, p2_cldice, p2_gapwins_cldice_s15, p2_gapwins_cldice_s20, p2_wmap_cldice, p2_gapwins_wmap_cldice, p2_bgw8, p2_f1024_gapwins_cldice, p2_f1024_gapwins_cldice_e400, p2_f1024_gapwins_cldice_e500, p2_f1024_e600, p2_f1024_gapwins_cldice_e600
+- Stein-IoU schlechter: p2_gapwins_wmap, p2_f1024_gapwins, p2_f1024_gapwins_cldice, p2_f1024_gapwins_cldice_e400, p2_f1024_e500, p2_f1024_gapwins_cldice_e500, p2_f1024_e600, p2_f1024_gapwins_cldice_e600
 - Mehr zerfallene Steine: keine
 - Höchste Fugen-IoU: p2_gapwins_cldice_s15 (0,529)
 - Höchste Anteil Steine allein: p2_gapwins_wmap_cldice (0,795)
