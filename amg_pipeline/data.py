@@ -6,7 +6,8 @@ Training-tile loading mirrors the original notebooks exactly:
   - cv2.imread with IMREAD_UNCHANGED (RGBA) / IMREAD_COLOR (normals)
   - cv2.resize to img_size with INTER_AREA (images) / INTER_NEAREST (masks)
     (P2: config.mask_downsample="gap_wins" switches the masks to downsample_mask's
-    "gap wins" rule; the default "nearest" is the published behavior)
+    "gap wins" rule, "erode" (14.12.2026) erodes the stones first; the default
+    "nearest" is the published behavior)
   - 7ch  = concat([rgb, alpha, normals])  (channel order RGB, A, NxNyNz)
   - 4ch  = rgba
   - 3ch  = normals
@@ -99,9 +100,10 @@ def load_training_tiles(config):
 
     masks = []
     mode = getattr(config, "mask_downsample", "nearest")
+    er = _erode_args(config)
     for mask_path in mask_paths:
         mask = cv2.imread(mask_path, 0)
-        mask = downsample_mask(mask, size, mode)
+        mask = downsample_mask(mask, size, mode, **er)
         masks.append(mask)
     masks = np.array(masks)
 
@@ -117,14 +119,41 @@ def load_training_masks(config, mode=None):
     """
     size = (config.img_size, config.img_size)
     mode = mode or getattr(config, "mask_downsample", "nearest")
-    masks = [downsample_mask(cv2.imread(p, 0), size, mode) for p in _sorted_pngs(config.mask_dir)]
+    er = _erode_args(config)
+    masks = [downsample_mask(cv2.imread(p, 0), size, mode, **er) for p in _sorted_pngs(config.mask_dir)]
     return np.array(masks)
 
 
 # ---------------------------------------------------------------------------
 # P2 (Nov 2026): training-target and per-tile loss helpers
 # ---------------------------------------------------------------------------
-def downsample_mask(mask, size, mode="nearest"):
+_ERODE_KERNELS = {"square": cv2.MORPH_RECT, "cross": cv2.MORPH_CROSS}
+
+
+def _erode_args(config):
+    return {"erode_px": int(getattr(config, "mask_erode_px", 1)),
+            "erode_kernel": getattr(config, "mask_erode_kernel", "square")}
+
+
+def erode_stones(mask, erode_px=1, erode_kernel="square"):
+    """Series E (14.12.2026): shrink every stone evenly at full resolution.
+
+    The stone mask (mask > 0, classes not told apart, as for "gap wins") is
+    eroded erode_px times with a 3x3 kernel ("square": 8-neighbours, "cross":
+    4-neighbours); removed pixels become background, the kept pixels keep their
+    class value. The tile border does not count as background (cv2.erode's
+    default border): a stone cut by the tile edge is not eroded there.
+    """
+    if erode_kernel not in _ERODE_KERNELS:
+        raise ValueError(f"unknown mask_erode_kernel {erode_kernel!r}")
+    k = cv2.getStructuringElement(_ERODE_KERNELS[erode_kernel], (3, 3))
+    keep = cv2.erode((mask > 0).astype(np.uint8), k, iterations=int(erode_px))
+    out = mask.copy()
+    out[keep == 0] = 0
+    return out
+
+
+def downsample_mask(mask, size, mode="nearest", erode_px=1, erode_kernel="square"):
     """Downsample a raw mask (0 = background) to `size` (w, h).
 
     "nearest"  : cv2.INTER_NEAREST, exactly as the published training.
@@ -133,13 +162,20 @@ def downsample_mask(mask, size, mode="nearest"):
                  1-2 px joint can no longer vanish ("Fuge gewinnt").
                  INTER_AREA of the background indicator is > 0 exactly for
                  those cells (checked against the exact cell overlap).
+    "erode"    : (14.12.2026, Thomas Leimkuehler) erode_stones() at full
+                 resolution, then INTER_NEAREST as published. All stones shrink
+                 by the same erode_px, whatever the joint next to them. Applied
+                 even when no resize happens. erode_px / erode_kernel act only
+                 in this mode.
     """
+    if mode == "erode":
+        mask = erode_stones(mask, erode_px, erode_kernel)
     small = cv2.resize(mask, size, interpolation=cv2.INTER_NEAREST)
     if mode == "gap_wins" and mask.shape[:2] != (size[1], size[0]):
         bg = (mask == 0).astype(np.float32)
         any_bg = cv2.resize(bg, size, interpolation=cv2.INTER_AREA) > 1e-6
         small[any_bg] = 0
-    elif mode not in ("nearest", "gap_wins"):
+    elif mode not in ("nearest", "gap_wins", "erode"):
         raise ValueError(f"unknown mask_downsample {mode!r}")
     return small
 

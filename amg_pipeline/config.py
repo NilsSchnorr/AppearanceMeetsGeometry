@@ -50,6 +50,10 @@ Fields are labelled by which review step first needs them:
   P2 probe C (08.12.2026): resume_from -> "" (train on from the checkpoint of
   the same run in another experiment: weights, Adam state and history; ""
   trains from scratch exactly as before); see train.py.
+  P2 series E (14.12.2026, erosion instead of "gap wins"): mask_downsample="erode"
+  with mask_erode_px -> 1 and mask_erode_kernel -> "square"; both act only with
+  mask_downsample="erode" (otherwise they must stay at their defaults); see
+  data.downsample_mask.
 
   RESERVED (key present + validated, logic intentionally NOT implemented yet;
   setting them raises a clear error so they can't be used by accident):
@@ -119,7 +123,11 @@ class RunConfig:
     # Every default reproduces the published recipe; train.py only switches to
     # the P2 loss (p2_losses.P2Loss) when one of these differs from its default.
     mask_downsample: str = "nearest"   # "nearest" (paper) | "gap_wins": a target cell is
-                                       # background as soon as any source pixel it touches is
+                                       # background as soon as any source pixel it touches is |
+                                       # "erode" (14.12.2026): stones eroded at full resolution,
+                                       # then nearest (see mask_erode_px / mask_erode_kernel)
+    mask_erode_px: int = 1             # erosion passes (source pixels); only with "erode"
+    mask_erode_kernel: str = "square"  # "square" (3x3, 8-neighbours) | "cross" (3x3, 4-neighbours)
     bg_ce_weight: float = 1.0          # CE class weight of Background (stones stay 1.0)
     pixel_loss: str = "ce"             # "ce" (paper) | "focal"
     focal_gamma: float = 2.0
@@ -173,8 +181,16 @@ class RunConfig:
         if not self.checkpoint_filename or not self.checkpoint_filename.endswith(".pth"):
             raise ValueError(f"checkpoint_filename must be a .pth name; got {self.checkpoint_filename!r}")
         # P2 fields
-        if self.mask_downsample not in ("nearest", "gap_wins"):
-            raise ValueError(f"mask_downsample must be nearest/gap_wins; got {self.mask_downsample!r}")
+        if self.mask_downsample not in ("nearest", "gap_wins", "erode"):
+            raise ValueError(f"mask_downsample must be nearest/gap_wins/erode; got {self.mask_downsample!r}")
+        if isinstance(self.mask_erode_px, bool) or not isinstance(self.mask_erode_px, int) \
+                or self.mask_erode_px < 1:
+            raise ValueError(f"mask_erode_px must be an int >= 1; got {self.mask_erode_px!r}")
+        if self.mask_erode_kernel not in ("square", "cross"):
+            raise ValueError(f"mask_erode_kernel must be square/cross; got {self.mask_erode_kernel!r}")
+        if self.mask_downsample != "erode" and (self.mask_erode_px != 1 or self.mask_erode_kernel != "square"):
+            raise ValueError("mask_erode_px / mask_erode_kernel only act with mask_downsample='erode'; "
+                             f"got mask_downsample={self.mask_downsample!r}")
         if self.bg_ce_weight <= 0:
             raise ValueError(f"bg_ce_weight must be > 0; got {self.bg_ce_weight}")
         if self.pixel_loss not in ("ce", "focal"):

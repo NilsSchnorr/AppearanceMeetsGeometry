@@ -88,7 +88,8 @@ from . import paths
 # P2 (Nov 2026): config fields recorded in the checkpoint for provenance.
 P2_FIELDS = ("mask_downsample", "bg_ce_weight", "pixel_loss", "focal_gamma",
              "weight_map", "wmap_w0", "wmap_sigma", "region_loss", "tversky_stone_fp",
-             "cldice_lambda", "cldice_iters", "cldice_roi_radius_px", "cldice_scale")
+             "cldice_lambda", "cldice_iters", "cldice_roi_radius_px", "cldice_scale",
+             "mask_erode_px", "mask_erode_kernel")  # series E (14.12.2026)
 
 # Probe C (08.12.2026): what must be equal between a run and the run it trains on from.
 RESUME_RECIPE = ("channels", "run_number", "seed", "batch_size", "lr", "img_size", "width_mult",
@@ -343,7 +344,9 @@ def train(config, force=False):
         criterion = CEDiceLoss(ce_weight=config.ce_weight, weight=None)  # equal weights, as originals
         val_criterion = criterion
         if config.mask_downsample != "nearest":
-            print(f"[p2] mask_downsample={config.mask_downsample} with the published loss")
+            er = (f" (mask_erode_px={config.mask_erode_px}, mask_erode_kernel={config.mask_erode_kernel})"
+                  if config.mask_downsample == "erode" else "")
+            print(f"[p2] mask_downsample={config.mask_downsample}{er} with the published loss")
     optimizer = optim.Adam(model.parameters(), lr=config.lr, betas=(0.9, 0.999), eps=1e-7)
     scheduler = None
     if config.lr_schedule == "cosine":

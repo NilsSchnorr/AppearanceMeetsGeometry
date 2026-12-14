@@ -60,6 +60,12 @@ interleaved (both at 400, then both at 500, then both at 600). Probe variants
 test trains the chain in p2_smoke: a missing source is trained there first,
 then one epoch more.
 
+Series E (14.12.2026): erosion instead of "gap wins" (p2_erode_r1, p2_erode_r2):
+the stones of each training mask are eroded at full resolution by 1 or 2 px
+(3x3 square, classes not told apart), then downsampled with INTER_NEAREST.
+The preflight groups by the full training target (img_size, mask_downsample
+and, for "erode", radius and kernel).
+
 Files in <experiments_root>/p2_summary/:
   status.json         phase, progress, ETA, failures (read by the notebook)
   heartbeat.txt       time stamp of the queue process, refreshed every minute
@@ -140,6 +146,16 @@ VARIANTS += [
     ("p2_f1024_gapwins_cldice_e500", dict(_F1024_CL, n_epochs=500, resume_from="p2_f1024_gapwins_cldice_e400")),
     ("p2_f1024_e600",                dict(_F1024_PAPER, n_epochs=600, resume_from="p2_f1024_e500")),
     ("p2_f1024_gapwins_cldice_e600", dict(_F1024_CL, n_epochs=600, resume_from="p2_f1024_gapwins_cldice_e500")),
+]
+# Series E (14.12.2026, Thomas Leimkuehler): erosion instead of "gap wins". The stone
+# mask (classes not told apart) is eroded at full resolution with a 3x3 square,
+# r = 1 or 2 passes, then INTER_NEAREST as published (data.downsample_mask).
+# Published loss, as p2_gapwins; compared with the paper model and p2_gapwins.
+# Evaluation unchanged, against the unchanged GT.
+_ERODE = dict(mask_downsample="erode", mask_erode_kernel="square")
+VARIANTS += [
+    ("p2_erode_r1", dict(_ERODE, mask_erode_px=1)),
+    ("p2_erode_r2", dict(_ERODE, mask_erode_px=2)),
 ]
 # Variants that run only some runs and get no ensemble (probe C).
 PROBE_RUNS = {n: (1,) for n in ("p2_f1024_e400", "p2_f1024_e500", "p2_f1024_e600",
@@ -566,10 +582,17 @@ def _job_preflight(q, base, a):
             r = tile_roi(m, r_t)
             n_roi, n_px = n_roi + int(np.count_nonzero(r)), n_px + r.size
         info = {"radius_cells": r_t, "roi_share": round(n_roi / n_px, 4)}
-    info.update(img_size=c.img_size, mask_downsample=c.mask_downsample, tiles=int(len(masks_enc)),
+    info.update(img_size=c.img_size, mask_downsample=_target_label(c), tiles=int(len(masks_enc)),
                 load_s=round(t1 - t0, 1), extra_s=round(time.time() - t1, 1))
-    log(f"[preflight] {a.extra} for {a.variant} ({c.img_size} px, {c.mask_downsample}): {info}")
+    log(f"[preflight] {a.extra} for {a.variant} ({c.img_size} px, {_target_label(c)}): {info}")
     return {"extra": a.extra, "info": info}
+
+
+def _target_label(c):
+    """How the training masks are downsampled (series E: with radius and kernel)."""
+    if c.mask_downsample == "erode":
+        return f"erode{c.mask_erode_px}{c.mask_erode_kernel}"
+    return c.mask_downsample
 
 
 def _item_cfg(base, name, run):
@@ -1059,7 +1082,7 @@ def run(queue_cfg_path):
             for n, ov in variants:
                 if n not in excluded and uses(ov):
                     c = _item_cfg(base, n, 1)
-                    groups.setdefault((c.img_size, c.mask_downsample), []).append(n)
+                    groups.setdefault((c.img_size, _target_label(c)), []).append(n)
             for (img, mode), users in groups.items():
                 key = f"{extra} {img}/{mode}"
                 st.set(current=f"preflight {key}", current_since=_now())
