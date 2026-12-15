@@ -3,7 +3,8 @@ p2_summary.py — collects the P2 results and compares them with the paper model
 
 Per variant: mean, standard deviation and number of finished runs (AllWalls
 rows) for stone IoU, gap metrics, the paper's stone-level rates, the P2
-separation measure and the stone area ratio; plus the 5-run ensemble. Each
+separation measure, the coverage/purity measure (p2_match.py, since 15.12.2026)
+and the stone area ratio; plus the 5-run ensemble. Each
 value is compared with the published 7-channel model (per run: the five runs
 of v2_yaw_correction-epsV1; ensemble: v2_baseline_ens) and flagged when the
 difference exceeds the noise floor of 0.02 (project convention).
@@ -30,10 +31,24 @@ KEY = [
     ("gap_iou", "Fugen-IoU", +1),
     ("gap_precision", "Fugen-Precision", +1),
     ("gap_recall", "Fugen-Recall", +1),
-    ("alone_rate_mask_c8", "allein", +1),
-    ("merged_rate_mask_c8", "verschmolzen", -1),
-    ("split_rate_mask_c8", "zerfallen", -1),
+    ("dr_hit_rate", "getroffen", +1),
+    ("alone_rate_mask_c8", "allein (alt)", +1),
+    ("merged_rate_mask_c8", "verschmolzen (alt)", -1),
+    ("split_rate_mask_c8", "zerfallen (alt)", -1),
     ("stone_area_dev", "Flächenabw.", -1),
+]
+# Coverage/purity measure (p2_match.py): own table in the report. Prefix dr_ because
+# "merged" and "split" of the older measure (alone/merged/split above) mean something else.
+KEY_DR = [
+    ("dr_hit_rate", "getroffen", +1),
+    ("dr_hit_rate_no_wall2", "getroffen ohne wall2", +1),
+    ("dr_merged_rate", "verschmolzen", -1),
+    ("dr_overflow_rate", "übergelaufen", -1),
+    ("dr_split_rate", "zerfallen", -1),
+    ("dr_partial_rate", "unvollständig", -1),
+    ("dr_missing_rate", "fehlt", -1),
+    ("surfaces_hit_rate", "Flächen, die treffen", +1),
+    ("iou50_f1", "F1 (IoU > 0,5)", +1),
 ]
 MORE = [
     ("IoU_Ashlar", +1), ("IoU_Polygonal", +1), ("IoU_Quarry", +1), ("macro_F1", +1),
@@ -43,7 +58,10 @@ MORE = [
     ("alone_rate_mask_c4", +1), ("merged_rate_mask_c4", -1), ("split_rate_mask_c4", -1),
     ("alone_rate_polygon_c8", +1), ("merged_rate_polygon_c8", -1), ("split_rate_polygon_c8", -1),
     ("alone_rate_polygon_c4", +1), ("merged_rate_polygon_c4", -1), ("split_rate_polygon_c4", -1),
-]
+] + [(c, d) for c, _, d in KEY_DR if c != "dr_hit_rate"] + [
+    ("dr_merged_rate_no_wall2", -1), ("iou50_precision", +1), ("iou50_recall", +1),
+] + [(f"dr_hit_rate_t{t}", +1) for t in range(50, 100, 5)] + [
+    (f"dr_hit_rate_size{i}", +1) for i in range(1, 5)]
 
 
 def _runs_table(experiments_root, exp, eval_dir, manifest_exp=None, run_ids=None):
@@ -76,6 +94,18 @@ def _runs_table(experiments_root, exp, eval_dir, manifest_exp=None, run_ids=None
             for k in ("alone", "merged", "split", "undetected"):
                 d[f"{k}_rate_{r['unit']}_c{int(r['connectivity'])}"] = r[f"{k}_rate"]
         parts.append(pd.DataFrame.from_dict(wide, orient="index"))
+    match_files = sorted(glob.glob(os.path.join(eval_dir, "*_match.csv")))
+    if match_files:
+        mt = pd.concat([pd.read_csv(f) for f in match_files], ignore_index=True)
+        al = mt[(mt["wall"] == "AllWalls") & (mt["class"] == "alle")].set_index("run_id")
+        wide = al[[c for c in al.columns if c.endswith("_rate") or c.startswith(("iou50_", "dr_hit_rate_t"))]].copy()
+        n2 = mt[(mt["wall"] == "AllWalls_no_wall2") & (mt["class"] == "alle")].set_index("run_id")
+        for c in ("dr_hit_rate", "dr_merged_rate"):
+            wide[f"{c}_no_wall2"] = n2[c]
+        for i in range(1, 5):
+            sz = mt[(mt["wall"] == "AllWalls") & (mt["class"] == f"size{i}")].set_index("run_id")
+            wide[f"dr_hit_rate_size{i}"] = sz["dr_hit_rate"]
+        parts.append(wide)
     if not parts:
         return pd.DataFrame()
     df = pd.concat(parts, axis=1, join="outer")
@@ -163,10 +193,10 @@ def build_summary(experiments_root, variants, paper_runs, paper_ens, n_runs,
     return agg, ens
 
 
-def _table(lines, df, variants, mean_suffix, n_col=None):
-    head = "| Variante | " + ("Läufe | " if n_col else "") + " | ".join(l for _, l, _ in KEY) + " |"
+def _table(lines, df, variants, mean_suffix, n_col=None, key=KEY):
+    head = "| Variante | " + ("Läufe | " if n_col else "") + " | ".join(l for _, l, _ in key) + " |"
     lines.append(head)
-    lines.append("|" + "---|" * (len(KEY) + (2 if n_col else 1)))
+    lines.append("|" + "---|" * (len(key) + (2 if n_col else 1)))
     for v in ["PAPER"] + [v for v in variants if v in df.index]:
         if v not in df.index:
             continue
@@ -174,7 +204,7 @@ def _table(lines, df, variants, mean_suffix, n_col=None):
         cells = [("Paper-Modell" if v == "PAPER" else v)]
         if n_col:
             cells.append(str(int(r[n_col])))
-        for c, _, _ in KEY:
+        for c, _, _ in key:
             mc = f"{c}{mean_suffix}"
             if mc not in r.index:
                 cells.append("–")
@@ -202,8 +232,8 @@ def _verdicts(df, variants, mean_suffix):
     out.append(f"- Mehr Steine allein, ohne mehr Zerfallen: {', '.join(sep) or 'keine'}")
     out.append(f"- Stein-IoU schlechter: {', '.join(worse) or 'keine'}")
     out.append(f"- Mehr zerfallene Steine: {', '.join(more_split) or 'keine'}")
-    for c, label in (("gap_iou", "Fugen-IoU"), ("alone_rate_mask_c8", "Anteil Steine allein"),
-                     ("IoU_mean_stones", "Stein-IoU")):
+    for c, label in (("dr_hit_rate", "Trefferquote"), ("gap_iou", "Fugen-IoU"),
+                     ("alone_rate_mask_c8", "Anteil Steine allein (alt)"), ("IoU_mean_stones", "Stein-IoU")):
         mc = f"{c}{mean_suffix}"
         if mc in df.columns and vs:
             col = df.loc[vs, mc].astype(float).dropna()
@@ -231,16 +261,26 @@ def _write_md(out_dir, agg, ens, variants, n_runs, note):
         L += ["", f"Noch nicht alle {n_runs} Läufe: " + ", ".join(
             [f"{v} ({int(agg.loc[v, 'n_runs'])})" for v in unfinished] + [f"{v} (0)" for v in missing])]
     L += ["", "Kurz (je Lauf):", ""] + _verdicts(agg, variants, "_mean")
+    if "dr_hit_rate_mean" in agg.columns:
+        L += ["", "### Deckung und Reinheit (je Lauf)", ""]
+        _table(L, agg, variants, "_mean", n_col="n_runs", key=KEY_DR)
     if len(ens):
         L += ["", "## Ensembles (Mittel der Softmax über die Läufe)", ""]
         _table(L, ens, variants, "")
         L += ["", "Kurz (Ensembles):", ""] + _verdicts(ens, variants, "")
+        if "dr_hit_rate" in ens.columns:
+            L += ["", "### Deckung und Reinheit (Ensembles)", ""]
+            _table(L, ens, variants, "", key=KEY_DR)
     L += ["",
           "## Lesehilfe",
           "",
           "- **Stein-IoU**: mittlere IoU der Steinklassen in der ROI (wie im Paper).",
           "- **Fugen-IoU, -Precision, -Recall**: Fugenpixel in der ROI (Closing r = 45), wie `gapmetrics.py`.",
-          "- **allein / verschmolzen / zerfallen**: GT-Steine = Flächen der Maske ab 100 px, "
+          "- **getroffen** (Deckung und Reinheit, `p2_match.py`): Die größte Fläche auf einem Stein deckt ihn zu "
+          "mindestens 75 %, und mindestens 75 % dieser Fläche liegen auf ihm. GT-Steine = COCO-Polygone ab 100 px. "
+          "Die übrigen Spalten dieser Tabelle sagen, warum ein Stein nicht getroffen ist; „verschmolzen“ und "
+          "„zerfallen“ bedeuten dort etwas anderes als im alten Maßstab.",
+          "- **allein / verschmolzen / zerfallen (alt)**: GT-Steine = Flächen der Maske ab 100 px, "
           "Komponenten der Vorhersage mit 8er-Nachbarschaft, ohne Klassen. Eine Komponente zählt für "
           "einen Stein, wenn sie mindestens 10 % von ihm bedeckt. 4er und Polygone stehen in `p2_variants.csv`.",
           "- **Flächenabw.**: Betrag von (vorhergesagte Steinfläche in der ROI / GT-Steinfläche − 1); 0 = gleich groß.",

@@ -23,6 +23,8 @@ existing outputs:
                                         >= 100 px (as the paper's stone metric)
                             "polygon" : COCO polygons >= 100 px (stones that
                                         touch in the GT stay separate)
+  4. coverage/purity      (since 15.12.2026, "Deckung und Reinheit"): p2_match.py,
+                          files <run>_match.csv; needs the COCO polygons
 GT products are cached per process. Nothing here changes evaluate.py or
 gapmetrics.py; the queue may patch their binary_closing with the exact fast
 version (p2_morph) after a pixel-identity self-check.
@@ -195,6 +197,17 @@ def _sep_rows(df, base):
 # ---------------------------------------------------------------------------
 # one run
 # ---------------------------------------------------------------------------
+def _match(cfg, out_dir, coco_json, force, log, save_details):
+    """Coverage/purity measure (p2_match); an extra, never blocks the run."""
+    if not coco_json:
+        return
+    try:
+        from .p2_match import match_run
+        match_run(cfg, out_dir, coco_json, force=force, log=log, save_details=save_details)
+    except Exception as e:
+        log(f"[p2_eval] coverage/purity for {cfg.experiment_name} {make_run_id(cfg)} failed: {e!r}")
+
+
 def eval_run(cfg, out_dir, coco_json=None, do_roi=True, force=False, log=print,
              save_details=True):
     """Evaluate one run (all cfg.walls). Returns (gapstone_df, separation_df)."""
@@ -210,6 +223,7 @@ def eval_run(cfg, out_dir, coco_json=None, do_roi=True, force=False, log=print,
 
     if os.path.exists(gs_csv) and os.path.exists(sep_csv) and not force:
         log(f"[skip-if-exists] p2 eval present: {exp} {rid}")
+        _match(cfg, out_dir, coco_json, False, log, save_details)
         return pd.read_csv(gs_csv), pd.read_csv(sep_csv)
 
     kr = cfg.kernel_radius
@@ -269,6 +283,7 @@ def eval_run(cfg, out_dir, coco_json=None, do_roi=True, force=False, log=print,
     if n_done == len(cfg.walls):  # write only complete results (skip-if-exists keys on these files)
         gs_df.to_csv(gs_csv, index=False)
         sep_df.to_csv(sep_csv, index=False)
+        _match(cfg, out_dir, coco_json, force, log, save_details)
     else:
         log(f"[p2_eval] {exp} {rid}: only {n_done}/{len(cfg.walls)} walls — not written, retried later")
     return gs_df, sep_df
