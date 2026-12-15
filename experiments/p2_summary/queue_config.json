@@ -46,6 +46,8 @@
     "lr_schedule": "constant",
     "checkpoint_filename": "model.pth",
     "mask_downsample": "nearest",
+    "mask_erode_px": 1,
+    "mask_erode_kernel": "square",
     "bg_ce_weight": 1.0,
     "pixel_loss": "ce",
     "focal_gamma": 2.0,
@@ -72,11 +74,7 @@
     "ensemble": 8
   },
   "variants": [
-    "p2_f1024_e400",
-    "p2_f1024_gapwins_cldice_e400",
-    "p2_f1024_e500",
-    "p2_f1024_gapwins_cldice_e500",
-    "p2_f1024_e600",
-    "p2_f1024_gapwins_cldice_e600"
+    "p2_erode_r1",
+    "p2_erode_r2"
   ]
 }

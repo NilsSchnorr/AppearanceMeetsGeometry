@@ -1,25 +1,21 @@
 {
   "phase": "6_done",
-  "pid": 3668,
+  "pid": 30196,
   "started": "2026-11-20 17:40:43",
-  "last_start": "2026-12-08 15:59:41",
+  "last_start": "2026-12-14 20:42:40",
   "variants": [
-    "p2_f1024_e400",
-    "p2_f1024_gapwins_cldice_e400",
-    "p2_f1024_e500",
-    "p2_f1024_gapwins_cldice_e500",
-    "p2_f1024_e600",
-    "p2_f1024_gapwins_cldice_e600"
+    "p2_erode_r1",
+    "p2_erode_r2"
   ],
   "n_runs": 5,
-  "updated": "2026-12-09 06:17:37",
+  "updated": "2026-12-15 15:43:09",
   "checks": {
     "tiles": {
       "ortho": 2149,
       "normalmap": 2149,
       "mask": 2149
     },
-    "free_gb": 1013,
+    "free_gb": 1014,
     "notes": []
   },
   "morph": "fast (identical)",
@@ -33,33 +29,19 @@
   },
   "smoke": "passed",
   "smoke_seconds": {
-    "p2_f1024_e400": 30.0,
-    "p2_f1024_gapwins_cldice_e400": 30.0,
-    "p2_f1024_e500": 25.0,
-    "p2_f1024_gapwins_cldice_e500": 30.0,
-    "p2_f1024_e600": 25.0,
-    "p2_f1024_gapwins_cldice_e600": 30.0
+    "p2_erode_r1": 40.0,
+    "p2_erode_r2": 35.0
   },
   "current": null,
-  "current_since": "2026-12-09 03:41:39",
-  "items_total": 6,
-  "items_done": 6,
+  "current_since": "2026-12-15 15:36:59",
+  "items_total": 10,
+  "items_done": 10,
   "items_failed": [],
-  "eta": "2026-12-09 06:17",
-  "mean_hours_per_run": 2.59,
+  "eta": "2026-12-15 15:30",
+  "mean_hours_per_run": 2.53,
   "process_model": "one child per step",
   "excluded_variants": {},
-  "preflight": {
-    "roi 1024/gap_wins": {
-      "radius_cells": 36,
-      "roi_share": 0.4761,
-      "img_size": 1024,
-      "mask_downsample": "gap_wins",
-      "tiles": 2149,
-      "load_s": 30.8,
-      "extra_s": 200.9
-    }
-  },
+  "preflight": {},
   "durations_s": [
     6732.0,
     6732.0,
@@ -171,17 +153,23 @@
     7677.1,
     9317.9,
     7657.1,
-    9337.9
+    9337.9,
+    6762.4,
+    6737.2,
+    6767.4,
+    6757.5,
+    6722.1,
+    6717.3,
+    6722.4,
+    6737.3,
+    6782.1,
+    6732.3
   ],
-  "finished": "2026-12-09 06:17:37",
+  "finished": "2026-12-15 15:43:09",
   "ensembles_failed": {},
   "expected_h": {
-    "p2_f1024_e400": 2.11,
-    "p2_f1024_gapwins_cldice_e400": 2.59,
-    "p2_f1024_e500": 2.13,
-    "p2_f1024_gapwins_cldice_e500": 2.59,
-    "p2_f1024_e600": 2.13,
-    "p2_f1024_gapwins_cldice_e600": 2.59
+    "p2_erode_r1": 1.88,
+    "p2_erode_r2": 1.87
   },
   "durations_by_variant": {
     "p2_wmap_cldice": [
@@ -243,6 +231,20 @@
     ],
     "p2_f1024_gapwins_cldice_e600": [
       9337.9
+    ],
+    "p2_erode_r1": [
+      6762.4,
+      6767.4,
+      6722.1,
+      6722.4,
+      6782.1
+    ],
+    "p2_erode_r2": [
+      6737.2,
+      6757.5,
+      6717.3,
+      6737.3,
+      6732.3
     ]
   }
 }
