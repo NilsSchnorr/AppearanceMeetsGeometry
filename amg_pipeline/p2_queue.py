@@ -66,6 +66,13 @@ the stones of each training mask are eroded at full resolution by 1 or 2 px
 The preflight groups by the full training target (img_size, mask_downsample
 and, for "erode", radius and kernel).
 
+Resolution (16.12.2026): p2_erode_r1_res179 is the recipe of p2_erode_r1 on
+training tiles in which K_Bf_13c (0.70 mm/px, the only training wall that fine)
+was scaled down to 1.79 mm/px, normal map recomputed from the scaled heightmap
+(06_probes/training_res179_1_daten.ipynb). Same number of tiles. DATA_TAG ties
+the variant to that tile folder, so neither it nor any other variant can be
+trained on the wrong tiles.
+
 Files in <experiments_root>/p2_summary/:
   status.json         phase, progress, ETA, failures (read by the notebook)
   heartbeat.txt       time stamp of the queue process, refreshed every minute
@@ -157,6 +164,14 @@ VARIANTS += [
     ("p2_erode_r1", dict(_ERODE, mask_erode_px=1)),
     ("p2_erode_r2", dict(_ERODE, mask_erode_px=2)),
 ]
+# Resolution (16.12.2026): as p2_erode_r1, only the training tiles of K_Bf_13c differ
+# (scaled from 0.70 to 1.79 mm/px). The tile folders come from the notebook.
+VARIANTS += [
+    ("p2_erode_r1_res179", dict(_ERODE, mask_erode_px=1)),
+]
+# Variant -> text its tile folder must contain. Variants not listed here belong to
+# the published tiles, whose path contains none of these texts (see _variants).
+DATA_TAG = {"p2_erode_r1_res179": "K_Bf_13c_1.79mm"}
 # Variants that run only some runs and get no ensemble (probe C).
 PROBE_RUNS = {n: (1,) for n in ("p2_f1024_e400", "p2_f1024_e500", "p2_f1024_e600",
                                 "p2_f1024_gapwins_cldice_e400", "p2_f1024_gapwins_cldice_e500",
@@ -348,7 +363,11 @@ def _base_config(q):
 
 
 def _variants(q):
-    return [(n, ov) for n, ov in VARIANTS if not q.get("variants") or n in q["variants"]]
+    """Selected variants that belong to the tiles of this start (DATA_TAG, 16.12.2026)."""
+    tiles = str(q["base"].get("mask_dir", ""))
+    tag = next((t for t in DATA_TAG.values() if t in tiles), None)
+    return [(n, ov) for n, ov in VARIANTS
+            if (not q.get("variants") or n in q["variants"]) and DATA_TAG.get(n) == tag]
 
 
 def _smoke_wall(q, base):
@@ -961,6 +980,10 @@ def run(queue_cfg_path):
         log(f"(note) COCO JSON not found, polygon units skipped: {q.get('coco_json')}")
     variants = _variants(q)
     names = [n for n, _ in variants]
+    wrong_tiles = [n for n, _ in VARIANTS if n not in names
+                   and (n in q["variants"] if q.get("variants") else n in DATA_TAG)]
+    if wrong_tiles:
+        log(f"(note) not for the tiles in {base.mask_dir}, left out: {', '.join(wrong_tiles)}")
     limits = dict(LIMITS_H, **(q.get("limits_h") or {}))
     ctx = {"sum_dir": sum_dir, "cfg_path": os.path.abspath(queue_cfg_path),
            "log_path": os.path.join(sum_dir, "queue_log.txt"), "limits_h": limits,
@@ -993,6 +1016,8 @@ def run(queue_cfg_path):
             problems.append(f"no training tiles in {label}: {d}")
     if len(set(counts.values())) > 1:
         problems.append(f"tile counts differ: {counts}")
+    if not names:
+        problems.append(f"no selected variant belongs to the tiles in {base.mask_dir}")
     for wall in base.walls:
         for fn in (paths.test_ortho_path(base, wall), paths.test_normalmap_path(base, wall),
                    paths.test_mask_path(base, wall)):
