@@ -73,6 +73,10 @@ was scaled down to 1.79 mm/px, normal map recomputed from the scaled heightmap
 the variant to that tile folder, so neither it nor any other variant can be
 trained on the wrong tiles.
 
+Series F (17.12.2026): candidates for the new baseline, p2_erode_r1 with one loss
+extra each: p2_erode_r1_cldice (clDice, weight 0.25) and p2_erode_r1_wmap (border
+weight map). Published tiles, evaluation unchanged. "Gap wins" is no longer used.
+
 Files in <experiments_root>/p2_summary/:
   status.json         phase, progress, ETA, failures (read by the notebook)
   heartbeat.txt       time stamp of the queue process, refreshed every minute
@@ -168,6 +172,15 @@ VARIANTS += [
 # (scaled from 0.70 to 1.79 mm/px). The tile folders come from the notebook.
 VARIANTS += [
     ("p2_erode_r1_res179", dict(_ERODE, mask_erode_px=1)),
+]
+# Series F (17.12.2026): candidates for the new baseline. p2_erode_r1 plus one loss
+# extra, with the settings tested before: clDice as in p2_cldice (effective weights
+# CE 0.5, Dice 0.25, clDice 0.25; 5 skeleton iterations) or the weight map as in
+# p2_wmap (w0 10, sigma 5; computed on the eroded, downsampled target). Not both
+# together: with "gap wins" that gave no more hits than either alone.
+VARIANTS += [
+    ("p2_erode_r1_cldice", dict(_ERODE, mask_erode_px=1, region_loss="dice+cldice")),
+    ("p2_erode_r1_wmap",   dict(_ERODE, mask_erode_px=1, weight_map=True)),
 ]
 # Variant -> text its tile folder must contain. Variants not listed here belong to
 # the published tiles, whose path contains none of these texts (see _variants).
