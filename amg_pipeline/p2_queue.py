@@ -77,6 +77,11 @@ Series F (17.12.2026): candidates for the new baseline, p2_erode_r1 with one los
 extra each: p2_erode_r1_cldice (clDice, weight 0.25) and p2_erode_r1_wmap (border
 weight map). Published tiles, evaluation unchanged. "Gap wins" is no longer used.
 
+Series G (17.12.2026, Thomas Leimkuehler): does 1024 px need a deeper network?
+p2_f1024_d5_erode_r1_cldice = 1024 px, r = 1, clDice (10 skeleton iterations as
+in p2_f1024_gapwins_cldice), U-Net with five instead of four down steps
+(config depth=5), so it sees as much wall as the published network at 512 px.
+
 Files in <experiments_root>/p2_summary/:
   status.json         phase, progress, ETA, failures (read by the notebook)
   heartbeat.txt       time stamp of the queue process, refreshed every minute
@@ -182,6 +187,12 @@ VARIANTS += [
     ("p2_erode_r1_cldice", dict(_ERODE, mask_erode_px=1, region_loss="dice+cldice")),
     ("p2_erode_r1_wmap",   dict(_ERODE, mask_erode_px=1, weight_map=True)),
 ]
+# Series G (17.12.2026): 1024 px with one more U-Net step. Receptive field 508 cells
+# = 635 source px (p2_f1024*: 252 cells = 315 px; published, 512 px: 630 px).
+VARIANTS += [
+    ("p2_f1024_d5_erode_r1_cldice", dict(F1024, **_ERODE, mask_erode_px=1, region_loss="dice+cldice",
+                                         cldice_iters=10, depth=5)),
+]
 # Variant -> text its tile folder must contain. Variants not listed here belong to
 # the published tiles, whose path contains none of these texts (see _variants).
 DATA_TAG = {"p2_erode_r1_res179": "K_Bf_13c_1.79mm"}
@@ -216,6 +227,12 @@ REF_RUN_S = 6745.0
 CLDICE_FACTOR = 7374.0 / 6745.0
 
 
+# First guess for a variant without measured runs where the scaling below does not
+# fit: p2_f1024_gapwins_cldice took 26804 s per run (mean of 5); the fifth step
+# adds 24 % multiplications (counted on the network, 17.12.2026).
+FIRST_GUESS_S = {"p2_f1024_d5_erode_r1_cldice": 26804.0 * 1.24}
+
+
 def expected_run_s(name, base_img_size=512, by_variant=None, base_epochs=300):
     """Expected seconds for one run of a variant: mean of its own finished runs
     if any, otherwise the reference scaled by clDice and pixel count. A variant
@@ -224,6 +241,8 @@ def expected_run_s(name, base_img_size=512, by_variant=None, base_epochs=300):
     own = (by_variant or {}).get(name)
     if own:
         return float(np.mean(own))
+    if name in FIRST_GUESS_S:
+        return FIRST_GUESS_S[name]
     vs = dict(VARIANTS)
     ov = vs[name]
     if ov.get("resume_from"):
@@ -1175,7 +1194,9 @@ def run(queue_cfg_path):
         eta = (datetime.now() + timedelta(seconds=rest_s)).strftime("%Y-%m-%d %H:%M")
         return done, len(open_items), eta
 
-    st.set(expected_h=expected_h(), eta=progress()[2])
+    done, _, eta = progress()
+    # 17.12.2026: counts of this start, not those of the previous one
+    st.set(expected_h=expected_h(), eta=eta, items_total=len(all_items), items_done=done, items_failed=[])
 
     def main_pass(todo, label):
         for r, n in todo:

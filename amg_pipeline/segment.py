@@ -31,8 +31,9 @@ def _load_model(ckpt_path, device):
     img_channels = checkpoint.get("img_channels", 7)
     width_mult = checkpoint.get("width_mult", "base")
     norm = checkpoint.get("norm", "none")  # old checkpoints predate the field -> original arch
+    depth = checkpoint.get("depth", 4)     # likewise (17.12.2026)
     model = MultiUNet(n_channels=img_channels, n_classes=n_classes, width_mult=width_mult,
-                      norm=norm)
+                      norm=norm, depth=depth)
     model.load_state_dict(checkpoint["model_state_dict"])
     model = model.to(device)
     model.eval()
