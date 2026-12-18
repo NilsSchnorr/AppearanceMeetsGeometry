@@ -1,6 +1,6 @@
 # P2 – Fugenläufe: Zusammenfassung
 
-Automatisch erzeugt am 15.12.2026 17:18. Vergleich mit dem veröffentlichten 7-Kanal-Modell. In Klammern die Differenz; ▲/▼ = besser/schlechter jenseits der Rauschgrenze von 0,02. Alle Werte über alle vier Testmauern (AllWalls). Vorläufig, nicht interpretiert.
+Automatisch erzeugt am 18.12.2026 11:05. Vergleich mit dem veröffentlichten 7-Kanal-Modell. In Klammern die Differenz; ▲/▼ = besser/schlechter jenseits der Rauschgrenze von 0,02. Alle Werte über alle vier Testmauern (AllWalls). Vorläufig, nicht interpretiert.
 
 ## Je Lauf (Mittel über die fertigen Läufe)
 
@@ -36,15 +36,18 @@ Automatisch erzeugt am 15.12.2026 17:18. Vergleich mit dem veröffentlichten 7-K
 | p2_f1024_gapwins_cldice_e600 | 1 | 0,539 (-0,028▼) | 0,485 (+0,003) | 0,615 (-0,001) | 0,696 (+0,005) | 0,725 (+0,133▲) | 0,756 (+0,136▲) | 0,187 (-0,139▲) | 0,020 (-0,000) | 0,026 (+0,001) |
 | p2_erode_r1 | 5 | 0,574 (+0,006) | 0,489 (+0,007) | 0,593 (-0,023▼) | 0,737 (+0,046▲) | 0,670 (+0,078▲) | 0,707 (+0,087▲) | 0,233 (-0,094▲) | 0,022 (+0,002) | 0,028 (+0,003) |
 | p2_erode_r2 | 5 | 0,567 (-0,000) | 0,482 (-0,000) | 0,560 (-0,056▼) | 0,776 (+0,084▲) | 0,694 (+0,102▲) | 0,755 (+0,135▲) | 0,183 (-0,143▲) | 0,025 (+0,005) | 0,033 (+0,009) |
+| p2_erode_r1_res179 | 5 | 0,451 (-0,116▼) | 0,423 (-0,060▼) | 0,528 (-0,089▼) | 0,680 (-0,011) | 0,614 (+0,022▲) | 0,656 (+0,036▲) | 0,281 (-0,045▲) | 0,024 (+0,004) | 0,035 (+0,010) |
+| p2_erode_r1_cldice | 5 | 0,585 (+0,017) | 0,514 (+0,031▲) | 0,634 (+0,017) | 0,731 (+0,040▲) | 0,742 (+0,149▲) | 0,769 (+0,149▲) | 0,166 (-0,160▲) | 0,024 (+0,004) | 0,024 (-0,001) |
+| p2_erode_r1_wmap | 5 | 0,575 (+0,008) | 0,485 (+0,003) | 0,563 (-0,054▼) | 0,780 (+0,089▲) | 0,731 (+0,139▲) | 0,780 (+0,160▲) | 0,144 (-0,182▲) | 0,032 (+0,012) | 0,036 (+0,012) |
 
 Noch nicht alle 5 Läufe: p2_f1024_e400 (1), p2_f1024_gapwins_cldice_e400 (1), p2_f1024_e500 (1), p2_f1024_gapwins_cldice_e500 (1), p2_f1024_e600 (1), p2_f1024_gapwins_cldice_e600 (1)
 
 Kurz (je Lauf):
 
 - Stein und Fuge zugleich besser: p2_gapwins_cldice
-- Fuge besser, Stein nicht schlechter: p2_gapwins_focal, p2_cldice, p2_gapwins_cldice_s15, p2_gapwins_cldice_s20, p2_wmap_cldice, p2_gapwins_wmap_cldice
-- Mehr Steine allein, ohne mehr Zerfallen: p2_gapwins, p2_gapwins_bgw3, p2_gapwins_bgw5, p2_gapwins_tversky, p2_gapwins_cldice, p2_bgw3, p2_bgw5, p2_wmap, p2_cldice, p2_gapwins_cldice_s15, p2_gapwins_cldice_s20, p2_wmap_cldice, p2_gapwins_wmap_cldice, p2_bgw8, p2_f1024_gapwins_cldice, p2_f1024_gapwins_cldice_e400, p2_f1024_gapwins_cldice_e500, p2_f1024_e600, p2_f1024_gapwins_cldice_e600, p2_erode_r1, p2_erode_r2
-- Stein-IoU schlechter: p2_gapwins_wmap, p2_f1024_gapwins, p2_f1024_gapwins_cldice, p2_f1024_gapwins_cldice_e400, p2_f1024_e500, p2_f1024_gapwins_cldice_e500, p2_f1024_e600, p2_f1024_gapwins_cldice_e600
+- Fuge besser, Stein nicht schlechter: p2_gapwins_focal, p2_cldice, p2_gapwins_cldice_s15, p2_gapwins_cldice_s20, p2_wmap_cldice, p2_gapwins_wmap_cldice, p2_erode_r1_cldice
+- Mehr Steine allein, ohne mehr Zerfallen: p2_gapwins, p2_gapwins_bgw3, p2_gapwins_bgw5, p2_gapwins_tversky, p2_gapwins_cldice, p2_bgw3, p2_bgw5, p2_wmap, p2_cldice, p2_gapwins_cldice_s15, p2_gapwins_cldice_s20, p2_wmap_cldice, p2_gapwins_wmap_cldice, p2_bgw8, p2_f1024_gapwins_cldice, p2_f1024_gapwins_cldice_e400, p2_f1024_gapwins_cldice_e500, p2_f1024_e600, p2_f1024_gapwins_cldice_e600, p2_erode_r1, p2_erode_r2, p2_erode_r1_res179, p2_erode_r1_cldice, p2_erode_r1_wmap
+- Stein-IoU schlechter: p2_gapwins_wmap, p2_f1024_gapwins, p2_f1024_gapwins_cldice, p2_f1024_gapwins_cldice_e400, p2_f1024_e500, p2_f1024_gapwins_cldice_e500, p2_f1024_e600, p2_f1024_gapwins_cldice_e600, p2_erode_r1_res179
 - Mehr zerfallene Steine: keine
 - Höchste Trefferquote: p2_gapwins_cldice_s20 (0,751)
 - Höchste Fugen-IoU: p2_gapwins_cldice_s15 (0,529)
@@ -85,6 +88,9 @@ Kurz (je Lauf):
 | p2_f1024_gapwins_cldice_e600 | 1 | 0,725 (+0,133▲) | 0,804 (+0,178▲) | 0,157 (-0,119▲) | 0,003 (-0,001) | 0,006 (-0,004) | 0,044 (+0,003) | 0,065 (-0,012) | 0,773 (+0,092▲) | 0,811 (+0,091▲) |
 | p2_erode_r1 | 5 | 0,670 (+0,078▲) | 0,721 (+0,095▲) | 0,191 (-0,085▲) | 0,004 (-0,000) | 0,008 (-0,002) | 0,047 (+0,006) | 0,080 (+0,003) | 0,710 (+0,029▲) | 0,768 (+0,048▲) |
 | p2_erode_r2 | 5 | 0,694 (+0,102▲) | 0,739 (+0,113▲) | 0,144 (-0,132▲) | 0,001 (-0,003) | 0,012 (+0,002) | 0,064 (+0,022▼) | 0,085 (+0,008) | 0,711 (+0,030▲) | 0,783 (+0,064▲) |
+| p2_erode_r1_res179 | 5 | 0,614 (+0,022▲) | 0,660 (+0,035▲) | 0,231 (-0,044▲) | 0,004 (+0,000) | 0,012 (+0,002) | 0,054 (+0,013) | 0,084 (+0,007) | 0,578 (-0,103▼) | 0,680 (-0,040▼) |
+| p2_erode_r1_cldice | 5 | 0,742 (+0,149▲) | 0,795 (+0,170▲) | 0,120 (-0,156▲) | 0,002 (-0,002) | 0,009 (-0,001) | 0,049 (+0,007) | 0,079 (+0,003) | 0,803 (+0,121▲) | 0,835 (+0,115▲) |
+| p2_erode_r1_wmap | 5 | 0,731 (+0,139▲) | 0,776 (+0,151▲) | 0,103 (-0,173▲) | 0,001 (-0,003) | 0,016 (+0,006) | 0,057 (+0,016) | 0,091 (+0,014) | 0,734 (+0,053▲) | 0,808 (+0,088▲) |
 
 ## Ensembles (Mittel der Softmax über die Läufe)
 
@@ -114,13 +120,16 @@ Kurz (je Lauf):
 | p2_f1024_gapwins_cldice | 0,548 (-0,035▼) | 0,514 (+0,004) | 0,649 (-0,005) | 0,712 (+0,014) | 0,743 (+0,124▲) | 0,768 (+0,121▲) | 0,184 (-0,115▲) | 0,015 (-0,003) | 0,023 (+0,004) |
 | p2_erode_r1 | 0,593 (+0,010) | 0,509 (-0,001) | 0,616 (-0,038▼) | 0,745 (+0,047▲) | 0,700 (+0,081▲) | 0,742 (+0,095▲) | 0,198 (-0,101▲) | 0,021 (+0,003) | 0,024 (+0,004) |
 | p2_erode_r2 | 0,588 (+0,005) | 0,504 (-0,006) | 0,587 (-0,067▼) | 0,781 (+0,083▲) | 0,710 (+0,092▲) | 0,766 (+0,119▲) | 0,179 (-0,119▲) | 0,023 (+0,005) | 0,028 (+0,009) |
+| p2_erode_r1_res179 | 0,467 (-0,116▼) | 0,441 (-0,069▼) | 0,545 (-0,109▼) | 0,698 (-0,000) | 0,673 (+0,055▲) | 0,716 (+0,069▲) | 0,214 (-0,084▲) | 0,024 (+0,006) | 0,032 (+0,013) |
+| p2_erode_r1_cldice | 0,600 (+0,017) | 0,529 (+0,019) | 0,653 (-0,001) | 0,736 (+0,037▲) | 0,746 (+0,127▲) | 0,778 (+0,131▲) | 0,151 (-0,148▲) | 0,027 (+0,009) | 0,019 (+0,000) |
+| p2_erode_r1_wmap | 0,592 (+0,009) | 0,502 (-0,008) | 0,581 (-0,073▼) | 0,786 (+0,088▲) | 0,741 (+0,123▲) | 0,780 (+0,133▲) | 0,142 (-0,157▲) | 0,036 (+0,018) | 0,031 (+0,012) |
 
 Kurz (Ensembles):
 
 - Stein und Fuge zugleich besser: p2_gapwins_cldice
 - Fuge besser, Stein nicht schlechter: p2_gapwins_cldice_s15, p2_gapwins_cldice_s20
-- Mehr Steine allein, ohne mehr Zerfallen: p2_gapwins, p2_gapwins_bgw3, p2_gapwins_bgw5, p2_gapwins_tversky, p2_gapwins_focal, p2_gapwins_cldice, p2_bgw3, p2_bgw5, p2_wmap, p2_tversky, p2_cldice, p2_gapwins_cldice_s15, p2_gapwins_cldice_s20, p2_wmap_cldice, p2_gapwins_wmap_cldice, p2_bgw8, p2_f1024_gapwins_cldice, p2_erode_r1, p2_erode_r2
-- Stein-IoU schlechter: p2_gapwins_wmap, p2_f1024_gapwins_cldice
+- Mehr Steine allein, ohne mehr Zerfallen: p2_gapwins, p2_gapwins_bgw3, p2_gapwins_bgw5, p2_gapwins_tversky, p2_gapwins_focal, p2_gapwins_cldice, p2_bgw3, p2_bgw5, p2_wmap, p2_tversky, p2_cldice, p2_gapwins_cldice_s15, p2_gapwins_cldice_s20, p2_wmap_cldice, p2_gapwins_wmap_cldice, p2_bgw8, p2_f1024_gapwins_cldice, p2_erode_r1, p2_erode_r2, p2_erode_r1_res179, p2_erode_r1_cldice, p2_erode_r1_wmap
+- Stein-IoU schlechter: p2_gapwins_wmap, p2_f1024_gapwins_cldice, p2_erode_r1_res179
 - Mehr zerfallene Steine: keine
 - Höchste Trefferquote: p2_gapwins_cldice_s15 (0,778)
 - Höchste Fugen-IoU: p2_gapwins_cldice (0,548)
@@ -155,6 +164,9 @@ Kurz (Ensembles):
 | p2_f1024_gapwins_cldice | 0,743 (+0,124▲) | 0,805 (+0,140▲) | 0,145 (-0,120▲) | 0,001 (-0,003) | 0,004 (-0,001) | 0,044 (+0,012) | 0,062 (-0,012) | 0,804 (+0,072▲) | 0,835 (+0,080▲) |
 | p2_erode_r1 | 0,700 (+0,081▲) | 0,751 (+0,086▲) | 0,166 (-0,099▲) | 0,003 (-0,001) | 0,009 (+0,003) | 0,047 (+0,015) | 0,075 (+0,001) | 0,758 (+0,026▲) | 0,803 (+0,048▲) |
 | p2_erode_r2 | 0,710 (+0,092▲) | 0,760 (+0,095▲) | 0,143 (-0,121▲) | 0,001 (-0,003) | 0,007 (+0,001) | 0,055 (+0,022▼) | 0,083 (+0,009) | 0,752 (+0,020▲) | 0,808 (+0,053▲) |
+| p2_erode_r1_res179 | 0,673 (+0,055▲) | 0,700 (+0,035▲) | 0,170 (-0,095▲) | 0,004 (+0,000) | 0,010 (+0,004) | 0,056 (+0,024▼) | 0,086 (+0,012) | 0,622 (-0,110▼) | 0,724 (-0,032▼) |
+| p2_erode_r1_cldice | 0,746 (+0,127▲) | 0,802 (+0,137▲) | 0,112 (-0,152▲) | 0,001 (-0,003) | 0,012 (+0,006) | 0,050 (+0,018) | 0,078 (+0,004) | 0,812 (+0,080▲) | 0,843 (+0,088▲) |
+| p2_erode_r1_wmap | 0,741 (+0,123▲) | 0,789 (+0,125▲) | 0,098 (-0,167▲) | 0,001 (-0,003) | 0,016 (+0,010) | 0,058 (+0,025▼) | 0,086 (+0,012) | 0,761 (+0,029▲) | 0,831 (+0,075▲) |
 
 ## Lesehilfe
 

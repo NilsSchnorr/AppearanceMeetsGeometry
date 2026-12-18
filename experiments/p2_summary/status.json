@@ -1,21 +1,21 @@
 {
   "phase": "6_done",
-  "pid": 30196,
+  "pid": 20764,
   "started": "2026-11-20 17:40:43",
-  "last_start": "2026-12-14 20:42:40",
+  "last_start": "2026-12-17 14:48:33",
   "variants": [
-    "p2_erode_r1",
-    "p2_erode_r2"
+    "p2_erode_r1_cldice",
+    "p2_erode_r1_wmap"
   ],
   "n_runs": 5,
-  "updated": "2026-12-15 15:43:09",
+  "updated": "2026-12-18 11:05:58",
   "checks": {
     "tiles": {
       "ortho": 2149,
       "normalmap": 2149,
       "mask": 2149
     },
-    "free_gb": 1014,
+    "free_gb": 1018,
     "notes": []
   },
   "morph": "fast (identical)",
@@ -29,19 +29,38 @@
   },
   "smoke": "passed",
   "smoke_seconds": {
-    "p2_erode_r1": 40.0,
-    "p2_erode_r2": 35.0
+    "p2_erode_r1_cldice": 40.0,
+    "p2_erode_r1_wmap": 35.0
   },
   "current": null,
-  "current_since": "2026-12-15 15:36:59",
+  "current_since": "2026-12-18 10:59:23",
   "items_total": 10,
   "items_done": 10,
   "items_failed": [],
-  "eta": "2026-12-15 15:30",
-  "mean_hours_per_run": 2.53,
+  "eta": "2026-12-18 10:52",
+  "mean_hours_per_run": 2.46,
   "process_model": "one child per step",
   "excluded_variants": {},
-  "preflight": {},
+  "preflight": {
+    "wmap 512/erode1square": {
+      "max": 10.231,
+      "share_gt2": 0.02085,
+      "img_size": 512,
+      "mask_downsample": "erode1square",
+      "tiles": 2149,
+      "load_s": 35.8,
+      "extra_s": 13.8
+    },
+    "roi 512/erode1square": {
+      "radius_cells": 18,
+      "roi_share": 0.4755,
+      "img_size": 512,
+      "mask_downsample": "erode1square",
+      "tiles": 2149,
+      "load_s": 34.9,
+      "extra_s": 24.2
+    }
+  },
   "durations_s": [
     6732.0,
     6732.0,
@@ -163,13 +182,28 @@
     6722.4,
     6737.3,
     6782.1,
-    6732.3
+    6732.3,
+    6792.5,
+    6787.3,
+    6807.4,
+    6812.1,
+    6767.2,
+    7442.6,
+    6922.3,
+    7442.5,
+    6877.3,
+    7437.5,
+    6957.3,
+    7462.4,
+    6927.1,
+    7452.5,
+    6942.5
   ],
-  "finished": "2026-12-15 15:43:09",
+  "finished": "2026-12-18 11:05:58",
   "ensembles_failed": {},
   "expected_h": {
-    "p2_erode_r1": 1.88,
-    "p2_erode_r2": 1.87
+    "p2_erode_r1_cldice": 2.07,
+    "p2_erode_r1_wmap": 1.92
   },
   "durations_by_variant": {
     "p2_wmap_cldice": [
@@ -245,6 +279,27 @@
       6717.3,
       6737.3,
       6732.3
+    ],
+    "p2_erode_r1_res179": [
+      6792.5,
+      6787.3,
+      6807.4,
+      6812.1,
+      6767.2
+    ],
+    "p2_erode_r1_cldice": [
+      7442.6,
+      7442.5,
+      7437.5,
+      7462.4,
+      7452.5
+    ],
+    "p2_erode_r1_wmap": [
+      6922.3,
+      6877.3,
+      6957.3,
+      6927.1,
+      6942.5
     ]
   }
 }

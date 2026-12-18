@@ -3,7 +3,7 @@
     "channels": 7,
     "run_number": 1,
     "experiment_name": "p2",
-    "experiments_root": "c:\\Users\\admin\\Documents\\GitHub\\AppearanceMeetsGeometry\\experiments",
+    "experiments_root": "C:\\Users\\admin\\Documents\\GitHub\\AppearanceMeetsGeometry\\experiments",
     "ortho_dir": "C:\\Users\\admin\\Desktop\\AmG-Artikel2025\\PaperVersion2\\V2-3_NewNormalmaps_tiltON_epsV1\\2025_AmG_TrainingTestingDataCompress\\snippets_orthomosaics",
     "normalmap_dir": "C:\\Users\\admin\\Desktop\\AmG-Artikel2025\\PaperVersion2\\V2-3_NewNormalmaps_tiltON_epsV1\\2025_AmG_TrainingTestingDataCompress\\snippets_normalmaps",
     "mask_dir": "C:\\Users\\admin\\Desktop\\AmG-Artikel2025\\PaperVersion2\\V2-3_NewNormalmaps_tiltON_epsV1\\2025_AmG_TrainingTestingDataCompress\\snippets_masks",
@@ -74,7 +74,7 @@
     "ensemble": 8
   },
   "variants": [
-    "p2_erode_r1",
-    "p2_erode_r2"
+    "p2_erode_r1_cldice",
+    "p2_erode_r1_wmap"
   ]
 }
