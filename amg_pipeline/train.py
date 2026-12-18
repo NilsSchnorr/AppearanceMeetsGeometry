@@ -94,7 +94,7 @@ P2_FIELDS = ("mask_downsample", "bg_ce_weight", "pixel_loss", "focal_gamma",
 # Probe C (08.12.2026): what must be equal between a run and the run it trains on from.
 RESUME_RECIPE = ("channels", "run_number", "seed", "batch_size", "lr", "img_size", "width_mult",
                  "ce_weight", "use_weighted_sampler", "sampler_weight", "train_fraction", "norm",
-                 "photo_aug", "lr_schedule", "accum_steps", "tile_storage") + P2_FIELDS
+                 "photo_aug", "lr_schedule", "accum_steps", "tile_storage", "depth") + P2_FIELDS
 RESUME_PATHS = ("ortho_dir", "normalmap_dir", "mask_dir")
 
 
@@ -332,7 +332,8 @@ def train(config, force=False):
 
     # ---- model / loss / optim --------------------------------------------
     model = MultiUNet(n_channels=img_channels, n_classes=n_classes,
-                      width_mult=config.width_mult, norm=config.norm).to(device)
+                      width_mult=config.width_mult, norm=config.norm,
+                      depth=config.depth).to(device)
     initialize_weights(model)
     if config.uses_p2_loss:
         # P2: variant loss for training; the validation loss stays the published
@@ -353,7 +354,7 @@ def train(config, force=False):
         # Stage 1 C3: cosine decay from config.lr to ~0 over n_epochs (stepped
         # once per epoch). "constant" leaves the original behavior untouched.
         scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=config.n_epochs)
-    print(f"params={count_parameters(model):,} | width={config.width_mult} | "
+    print(f"params={count_parameters(model):,} | width={config.width_mult} | depth={config.depth} | "
           f"norm={config.norm} | photo_aug={config.photo_aug} | "
           f"lr_schedule={config.lr_schedule} | "
           f"ce/dice={config.ce_weight}/{1-config.ce_weight}")
@@ -501,6 +502,7 @@ def train(config, force=False):
         "class_colors": CLASS_COLORS_RGB,
         "img_channels": img_channels,
         "width_mult": config.width_mult,
+        "depth": config.depth,  # 17.12.2026; older checkpoints have no field = 4
         "norm": config.norm,
         "photo_aug": config.photo_aug,
         "lr_schedule": config.lr_schedule,

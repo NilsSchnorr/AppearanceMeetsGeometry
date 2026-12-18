@@ -54,6 +54,9 @@ Fields are labelled by which review step first needs them:
   with mask_erode_px -> 1 and mask_erode_kernel -> "square"; both act only with
   mask_downsample="erode" (otherwise they must stay at their defaults); see
   data.downsample_mask.
+  Depth (17.12.2026): depth -> 4 down steps (published U-Net). depth=5 adds one
+  more down/up step with twice the channels, so the receptive field doubles
+  (252 -> 508 cells); see model.MultiUNet.
 
   RESERVED (key present + validated, logic intentionally NOT implemented yet;
   setting them raises a clear error so they can't be used by accident):
@@ -150,6 +153,9 @@ class RunConfig:
     # model.pth (same run, same recipe) up to n_epochs; "" = from scratch (paper).
     resume_from: str = ""
 
+    # Depth (17.12.2026): number of down steps of the U-Net; 4 = paper.
+    depth: int = 4
+
     # ---- RESERVED (not implemented yet) -----------------------------------
     eval_type: str = "roi"              # Step 5
 
@@ -217,6 +223,13 @@ class RunConfig:
             raise ValueError(f"resume_from must be an experiment name (str); got {self.resume_from!r}")
         if self.resume_from and self.resume_from == self.experiment_name:
             raise ValueError("resume_from must name another experiment than experiment_name")
+        if isinstance(self.depth, bool) or self.depth not in (4, 5):
+            raise ValueError(f"depth must be 4 (paper) or 5; got {self.depth!r}")
+        if self.depth != 4:
+            sizes = (self.img_size, *self.model_size)
+            if any(int(n) % 2 ** self.depth for n in sizes):
+                raise ValueError(f"depth={self.depth} needs img_size/model_size divisible by "
+                                 f"{2 ** self.depth}; got {sizes}")
         # Reserved-feature guards: fail loudly rather than silently misbehave.
         if self.eval_type != "roi":
             raise NotImplementedError(

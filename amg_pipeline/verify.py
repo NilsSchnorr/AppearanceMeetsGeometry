@@ -51,12 +51,13 @@ def verify_checkpoint_loads(ckpt_path, channels, verbose=True):
     n_classes = ckpt.get("n_classes", 4)
     width_mult = ckpt.get("width_mult", "base")
     norm = ckpt.get("norm", "none")  # old checkpoints predate the field -> original arch
+    depth = ckpt.get("depth", 4)     # likewise (17.12.2026)
     model = MultiUNet(n_channels=img_channels, n_classes=n_classes, width_mult=width_mult,
-                      norm=norm)
+                      norm=norm, depth=depth)
     missing, unexpected = model.load_state_dict(ckpt["model_state_dict"], strict=False)
     if verbose:
         print(f"[{ckpt_path}] img_channels={img_channels} n_classes={n_classes} "
-              f"width={width_mult} norm={norm}")
+              f"width={width_mult} norm={norm} depth={depth}")
         print(f"  missing keys:    {list(missing)}")
         print(f"  unexpected keys: {list(unexpected)}")
     if missing or unexpected:

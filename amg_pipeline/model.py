@@ -14,6 +14,13 @@ training notebooks (02_MachineLearning/*_PytorchUNET.ipynb), with two additions:
     (Conv -> GN -> ReLU). GroupNorm is batch-size independent, which suits the
     small-batch regime here better than BatchNorm.
 
+Third addition (17.12.2026): the number of down steps is selectable via `depth`.
+depth=4 (default) is the original network, built in the same order with the same
+parameter names. depth=5 adds one step below the original bottleneck (down5:
+pooling + DoubleConv with twice the channels, 512 for base) and its counterpart
+in the decoder (up0). The receptive field of an output cell grows from 252 to
+508 cells, so at 1024 px the network sees as much wall as the original at 512 px.
+
 The original (base) encoder progression is [16, 32, 64, 128, 256].
   slim -> [8, 16, 32, 64, 128]
   base -> [16, 32, 64, 128, 256]   (original; default)
@@ -29,6 +36,8 @@ import torch.nn.functional as F
 # encoder depth exactly as in the originals.
 _BASE_WIDTHS = [16, 32, 64, 128, 256]
 _DROPOUTS = [0.1, 0.1, 0.2, 0.2, 0.3]  # inc, down1, down2, down3, down4
+_DEEP_DROPOUTS = (0.3, 0.2)            # depth=5: down5 (as down4), up0 (as up1)
+DEPTH_CHOICES = (4, 5)
 
 _WIDTH_MULTIPLIERS = {
     "slim": 0.5,
@@ -137,15 +146,18 @@ class Up(nn.Module):
 class MultiUNet(nn.Module):
     """
     Multi-channel U-Net. Identical to the original notebook model when
-    width_mult="base" and norm="none". n_channels selects the variant (3 / 4 / 7).
+    width_mult="base", norm="none" and depth=4. n_channels selects the variant (3 / 4 / 7).
     """
 
-    def __init__(self, n_channels=7, n_classes=4, width_mult="base", norm="none"):
+    def __init__(self, n_channels=7, n_classes=4, width_mult="base", norm="none", depth=4):
         super().__init__()
+        if depth not in DEPTH_CHOICES:
+            raise ValueError(f"Unknown depth={depth!r}; expected one of {DEPTH_CHOICES}")
         self.n_channels = n_channels
         self.n_classes = n_classes
         self.width_mult = width_mult
         self.norm = norm
+        self.depth = depth
 
         w = resolve_widths(width_mult)  # [w0, w1, w2, w3, w4]
         d = _DROPOUTS
@@ -156,6 +168,9 @@ class MultiUNet(nn.Module):
         self.down2 = Down(w[1], w[2], d[2], norm=norm)
         self.down3 = Down(w[2], w[3], d[3], norm=norm)
         self.down4 = Down(w[3], w[4], d[4], norm=norm)
+        if depth == 5:
+            self.down5 = Down(w[4], 2 * w[4], _DEEP_DROPOUTS[0], norm=norm)
+            self.up0 = Up(2 * w[4], w[4], _DEEP_DROPOUTS[1], norm=norm)
 
         # Decoder (dropout rates mirror the original up1..up4 = 0.2,0.2,0.1,0.1)
         self.up1 = Up(w[4], w[3], 0.2, norm=norm)
@@ -170,6 +185,8 @@ class MultiUNet(nn.Module):
         x3 = self.down2(x2)
         x4 = self.down3(x3)
         x5 = self.down4(x4)
+        if self.depth == 5:
+            x5 = self.up0(self.down5(x5), x5)
         x = self.up1(x5, x4)
         x = self.up2(x, x3)
         x = self.up3(x, x2)
