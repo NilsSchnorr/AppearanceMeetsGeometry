@@ -1,21 +1,20 @@
 {
   "phase": "6_done",
-  "pid": 20764,
+  "pid": 18068,
   "started": "2026-11-20 17:40:43",
-  "last_start": "2026-12-17 14:48:33",
+  "last_start": "2026-12-18 11:55:32",
   "variants": [
-    "p2_erode_r1_cldice",
-    "p2_erode_r1_wmap"
+    "p2_f1024_d5_erode_r1_cldice"
   ],
   "n_runs": 5,
-  "updated": "2026-12-18 11:05:58",
+  "updated": "2026-12-20 04:05:55",
   "checks": {
     "tiles": {
       "ortho": 2149,
       "normalmap": 2149,
       "mask": 2149
     },
-    "free_gb": 1018,
+    "free_gb": 1013,
     "notes": []
   },
   "morph": "fast (identical)",
@@ -29,36 +28,28 @@
   },
   "smoke": "passed",
   "smoke_seconds": {
-    "p2_erode_r1_cldice": 40.0,
-    "p2_erode_r1_wmap": 35.0
+    "p2_f1024_d5_erode_r1_cldice": 35.0
   },
   "current": null,
-  "current_since": "2026-12-18 10:59:23",
-  "items_total": 10,
-  "items_done": 10,
-  "items_failed": [],
-  "eta": "2026-12-18 10:52",
-  "mean_hours_per_run": 2.46,
+  "current_since": "2026-12-19 23:45:29",
+  "items_total": 5,
+  "items_done": 4,
+  "items_failed": [
+    "p2_f1024_d5_erode_r1_cldice run3: no heartbeat for 260.1 min"
+  ],
+  "eta": "2026-12-20 11:54",
+  "mean_hours_per_run": 2.62,
   "process_model": "one child per step",
   "excluded_variants": {},
   "preflight": {
-    "wmap 512/erode1square": {
-      "max": 10.231,
-      "share_gt2": 0.02085,
-      "img_size": 512,
-      "mask_downsample": "erode1square",
-      "tiles": 2149,
-      "load_s": 35.8,
-      "extra_s": 13.8
-    },
-    "roi 512/erode1square": {
-      "radius_cells": 18,
+    "roi 1024/erode1square": {
+      "radius_cells": 36,
       "roi_share": 0.4755,
-      "img_size": 512,
+      "img_size": 1024,
       "mask_downsample": "erode1square",
       "tiles": 2149,
-      "load_s": 34.9,
-      "extra_s": 24.2
+      "load_s": 30.2,
+      "extra_s": 202.0
     }
   },
   "durations_s": [
@@ -197,13 +188,16 @@
     7462.4,
     6927.1,
     7452.5,
-    6942.5
+    6942.5,
+    28152.9,
+    28157.5,
+    28187.9,
+    28082.0
   ],
-  "finished": "2026-12-18 11:05:58",
+  "finished": "2026-12-20 04:05:55",
   "ensembles_failed": {},
   "expected_h": {
-    "p2_erode_r1_cldice": 2.07,
-    "p2_erode_r1_wmap": 1.92
+    "p2_f1024_d5_erode_r1_cldice": 7.82
   },
   "durations_by_variant": {
     "p2_wmap_cldice": [
@@ -300,6 +294,12 @@
       6957.3,
       6927.1,
       6942.5
+    ],
+    "p2_f1024_d5_erode_r1_cldice": [
+      28152.9,
+      28157.5,
+      28187.9,
+      28082.0
     ]
   }
 }
