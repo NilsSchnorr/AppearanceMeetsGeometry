@@ -91,7 +91,8 @@ which count in cells). Receptive field 508 cells = 1270 source px.
 P4 (21.12.2026): p2_erode_r1_cldice_d5_p4 = p2_erode_r1_cldice_d5 on mask tiles in which
 stones that touch in the rasterized GT without a joint pixel were separated before tiling
 (image_preparation_pipeline_P4.ipynb). Ortho and normal tiles are the published ones; DATA_TAG
-ties the variant to the P4 mask folder.
+ties the variant to the P4 mask folder. p2_erode_r1_cldice_p4 (21.12.2026, evening) = the same
+masks with the recipe of p2_erode_r1_cldice (512 px, four down steps), compared with that variant.
 
 Files in <experiments_root>/p2_summary/:
   status.json         phase, progress, ETA, failures (read by the notebook)
@@ -221,10 +222,16 @@ VARIANTS += [
 VARIANTS += [
     ("p2_erode_r1_cldice_d5_p4", dict(_ERODE, mask_erode_px=1, region_loss="dice+cldice", depth=5)),
 ]
+# P4 with the published depth (21.12.2026, after series H): further tests run with the recipe of
+# p2_erode_r1_cldice (512 px, depth 4). Against p2_erode_r1_cldice only the mask tiles differ.
+VARIANTS += [
+    ("p2_erode_r1_cldice_p4", dict(_ERODE, mask_erode_px=1, region_loss="dice+cldice")),
+]
 # Variant -> text its tile folder must contain. Variants not listed here belong to
 # the published tiles, whose path contains none of these texts (see _variants).
 DATA_TAG = {"p2_erode_r1_res179": "K_Bf_13c_1.79mm",
-            "p2_erode_r1_cldice_d5_p4": "P4_Kontakttrennung"}
+            "p2_erode_r1_cldice_d5_p4": "P4_Kontakttrennung",
+            "p2_erode_r1_cldice_p4": "P4_Kontakttrennung"}
 # Variants that run only some runs and get no ensemble (probe C).
 PROBE_RUNS = {n: (1,) for n in ("p2_f1024_e400", "p2_f1024_e500", "p2_f1024_e600",
                                 "p2_f1024_gapwins_cldice_e400", "p2_f1024_gapwins_cldice_e500",
@@ -264,6 +271,7 @@ FIRST_GUESS_S = {"p2_f1024_d5_erode_r1_cldice": 26804.0 * 1.24}
 # 28159 s, means of 5 runs); p2_erode_r1_cldice took 7448 s per run (mean of 5).
 FIRST_GUESS_S["p2_erode_r1_cldice_d5"] = 7448.0 * 28159.0 / 26804.0
 FIRST_GUESS_S["p2_erode_r1_cldice_d5_p4"] = FIRST_GUESS_S["p2_erode_r1_cldice_d5"]  # P4: same recipe
+FIRST_GUESS_S["p2_erode_r1_cldice_p4"] = 7448.0  # P4: same recipe as p2_erode_r1_cldice (mean of 5)
 
 
 def expected_run_s(name, base_img_size=512, by_variant=None, base_epochs=300):
