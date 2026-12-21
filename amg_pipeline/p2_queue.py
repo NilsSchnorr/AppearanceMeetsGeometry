@@ -82,6 +82,12 @@ p2_f1024_d5_erode_r1_cldice = 1024 px, r = 1, clDice (10 skeleton iterations as
 in p2_f1024_gapwins_cldice), U-Net with five instead of four down steps
 (config depth=5), so it sees as much wall as the published network at 512 px.
 
+Series H (21.12.2026): control for series G. p2_erode_r1_cldice_d5 = p2_erode_r1_cldice
+(512 px, r = 1, clDice with 5 skeleton iterations) with the network of series G
+(depth=5). Against p2_erode_r1_cldice only the depth differs, against
+p2_f1024_d5_erode_r1_cldice the resolution (and with it the skeleton iterations,
+which count in cells). Receptive field 508 cells = 1270 source px.
+
 Files in <experiments_root>/p2_summary/:
   status.json         phase, progress, ETA, failures (read by the notebook)
   heartbeat.txt       time stamp of the queue process, refreshed every minute
@@ -193,6 +199,12 @@ VARIANTS += [
     ("p2_f1024_d5_erode_r1_cldice", dict(F1024, **_ERODE, mask_erode_px=1, region_loss="dice+cldice",
                                          cldice_iters=10, depth=5)),
 ]
+# Series H (21.12.2026): p2_erode_r1_cldice with one more U-Net step (as series G,
+# 512 channels in the new step). Receptive field 508 cells = 1270 source px, about
+# the whole 1280 tile. Separates depth from resolution.
+VARIANTS += [
+    ("p2_erode_r1_cldice_d5", dict(_ERODE, mask_erode_px=1, region_loss="dice+cldice", depth=5)),
+]
 # Variant -> text its tile folder must contain. Variants not listed here belong to
 # the published tiles, whose path contains none of these texts (see _variants).
 DATA_TAG = {"p2_erode_r1_res179": "K_Bf_13c_1.79mm"}
@@ -231,6 +243,9 @@ CLDICE_FACTOR = 7374.0 / 6745.0
 # fit: p2_f1024_gapwins_cldice took 26804 s per run (mean of 5); the fifth step
 # adds 24 % multiplications (counted on the network, 17.12.2026).
 FIRST_GUESS_S = {"p2_f1024_d5_erode_r1_cldice": 26804.0 * 1.24}
+# 21.12.2026: measured, the fifth step made a 1024 px run 5 % longer (26804 s ->
+# 28159 s, means of 5 runs); p2_erode_r1_cldice took 7448 s per run (mean of 5).
+FIRST_GUESS_S["p2_erode_r1_cldice_d5"] = 7448.0 * 28159.0 / 26804.0
 
 
 def expected_run_s(name, base_img_size=512, by_variant=None, base_epochs=300):
