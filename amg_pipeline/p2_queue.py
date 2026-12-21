@@ -88,6 +88,11 @@ Series H (21.12.2026): control for series G. p2_erode_r1_cldice_d5 = p2_erode_r1
 p2_f1024_d5_erode_r1_cldice the resolution (and with it the skeleton iterations,
 which count in cells). Receptive field 508 cells = 1270 source px.
 
+P4 (21.12.2026): p2_erode_r1_cldice_d5_p4 = p2_erode_r1_cldice_d5 on mask tiles in which
+stones that touch in the rasterized GT without a joint pixel were separated before tiling
+(image_preparation_pipeline_P4.ipynb). Ortho and normal tiles are the published ones; DATA_TAG
+ties the variant to the P4 mask folder.
+
 Files in <experiments_root>/p2_summary/:
   status.json         phase, progress, ETA, failures (read by the notebook)
   heartbeat.txt       time stamp of the queue process, refreshed every minute
@@ -205,9 +210,21 @@ VARIANTS += [
 VARIANTS += [
     ("p2_erode_r1_cldice_d5", dict(_ERODE, mask_erode_px=1, region_loss="dice+cldice", depth=5)),
 ]
+# P4 (21.12.2026): p2_erode_r1_cldice_d5 on training masks in which stones that touch in
+# the rasterized GT without a joint pixel are separated (amg_pipeline/p4_kontakt.py,
+# 01_image_preparation_for_ML/image_preparation_pipeline_P4.ipynb): a stone pixel becomes
+# background where a higher-ranked stone (smaller area; on a tie, the later annotation) is
+# among its 8 neighbours. Same recipe, seed and runs;
+# only the mask tiles differ (orthos and normal maps: the published tiles). DATA_TAG ties the
+# variant to the P4 mask folder, so it cannot run on the published masks, nor any other
+# variant on the P4 masks.
+VARIANTS += [
+    ("p2_erode_r1_cldice_d5_p4", dict(_ERODE, mask_erode_px=1, region_loss="dice+cldice", depth=5)),
+]
 # Variant -> text its tile folder must contain. Variants not listed here belong to
 # the published tiles, whose path contains none of these texts (see _variants).
-DATA_TAG = {"p2_erode_r1_res179": "K_Bf_13c_1.79mm"}
+DATA_TAG = {"p2_erode_r1_res179": "K_Bf_13c_1.79mm",
+            "p2_erode_r1_cldice_d5_p4": "P4_Kontakttrennung"}
 # Variants that run only some runs and get no ensemble (probe C).
 PROBE_RUNS = {n: (1,) for n in ("p2_f1024_e400", "p2_f1024_e500", "p2_f1024_e600",
                                 "p2_f1024_gapwins_cldice_e400", "p2_f1024_gapwins_cldice_e500",
@@ -246,6 +263,7 @@ FIRST_GUESS_S = {"p2_f1024_d5_erode_r1_cldice": 26804.0 * 1.24}
 # 21.12.2026: measured, the fifth step made a 1024 px run 5 % longer (26804 s ->
 # 28159 s, means of 5 runs); p2_erode_r1_cldice took 7448 s per run (mean of 5).
 FIRST_GUESS_S["p2_erode_r1_cldice_d5"] = 7448.0 * 28159.0 / 26804.0
+FIRST_GUESS_S["p2_erode_r1_cldice_d5_p4"] = FIRST_GUESS_S["p2_erode_r1_cldice_d5"]  # P4: same recipe
 
 
 def expected_run_s(name, base_img_size=512, by_variant=None, base_epochs=300):
