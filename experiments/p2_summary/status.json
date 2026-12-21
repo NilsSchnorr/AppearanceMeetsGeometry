@@ -1,20 +1,20 @@
 {
   "phase": "6_done",
-  "pid": 31064,
+  "pid": 19040,
   "started": "2026-11-20 17:40:43",
-  "last_start": "2026-12-20 13:52:08",
+  "last_start": "2026-12-21 10:51:54",
   "variants": [
-    "p2_f1024_d5_erode_r1_cldice"
+    "p2_erode_r1_cldice_d5"
   ],
   "n_runs": 5,
-  "updated": "2026-12-20 21:56:26",
+  "updated": "2026-12-21 21:52:17",
   "checks": {
     "tiles": {
       "ortho": 2149,
       "normalmap": 2149,
       "mask": 2149
     },
-    "free_gb": 1016,
+    "free_gb": 1015,
     "notes": []
   },
   "morph": "fast (identical)",
@@ -28,26 +28,26 @@
   },
   "smoke": "passed",
   "smoke_seconds": {
-    "p2_f1024_d5_erode_r1_cldice": 35.0
+    "p2_erode_r1_cldice_d5": 30.0
   },
   "current": null,
-  "current_since": "2026-12-20 21:49:01",
+  "current_since": "2026-12-21 21:45:52",
   "items_total": 5,
   "items_done": 5,
   "items_failed": [],
-  "eta": "2026-12-20 21:48",
-  "mean_hours_per_run": 2.65,
+  "eta": "2026-12-21 21:45",
+  "mean_hours_per_run": 2.64,
   "process_model": "one child per step",
   "excluded_variants": {},
   "preflight": {
-    "roi 1024/erode1square": {
-      "radius_cells": 36,
+    "roi 512/erode1square": {
+      "radius_cells": 18,
       "roi_share": 0.4755,
-      "img_size": 1024,
+      "img_size": 512,
       "mask_downsample": "erode1square",
       "tiles": 2149,
-      "load_s": 30.2,
-      "extra_s": 203.2
+      "load_s": 35.3,
+      "extra_s": 24.5
     }
   },
   "durations_s": [
@@ -191,12 +191,17 @@
     28157.5,
     28187.9,
     28082.0,
-    28212.3
+    28212.3,
+    7742.5,
+    7742.6,
+    7757.4,
+    7957.7,
+    7787.5
   ],
-  "finished": "2026-12-20 21:56:26",
+  "finished": "2026-12-21 21:52:17",
   "ensembles_failed": {},
   "expected_h": {
-    "p2_f1024_d5_erode_r1_cldice": 7.82
+    "p2_erode_r1_cldice_d5": 2.17
   },
   "durations_by_variant": {
     "p2_wmap_cldice": [
@@ -300,6 +305,13 @@
       28187.9,
       28082.0,
       28212.3
+    ],
+    "p2_erode_r1_cldice_d5": [
+      7742.5,
+      7742.6,
+      7757.4,
+      7957.7,
+      7787.5
     ]
   }
 }

@@ -70,11 +70,7 @@
   "coco_json": "C:\\Users\\admin\\Desktop\\AmG-Artikel2025\\PaperVersion2\\V2-3_NewNormalmaps_tiltON_epsV1\\2025_AmG_TrainingTestingDataCompress\\2025-08-10.json",
   "smoke_wall": "wall3",
   "smoke_tiles": 32,
-  "limits_h": {
-    "item": 18,
-    "ensemble": 12
-  },
   "variants": [
-    "p2_f1024_d5_erode_r1_cldice"
+    "p2_erode_r1_cldice_d5"
   ]
 }
