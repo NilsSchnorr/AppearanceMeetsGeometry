@@ -1,20 +1,20 @@
 {
   "phase": "6_done",
-  "pid": 18068,
+  "pid": 31064,
   "started": "2026-11-20 17:40:43",
-  "last_start": "2026-12-18 11:55:32",
+  "last_start": "2026-12-20 13:52:08",
   "variants": [
     "p2_f1024_d5_erode_r1_cldice"
   ],
   "n_runs": 5,
-  "updated": "2026-12-20 04:05:55",
+  "updated": "2026-12-20 21:56:26",
   "checks": {
     "tiles": {
       "ortho": 2149,
       "normalmap": 2149,
       "mask": 2149
     },
-    "free_gb": 1013,
+    "free_gb": 1016,
     "notes": []
   },
   "morph": "fast (identical)",
@@ -31,14 +31,12 @@
     "p2_f1024_d5_erode_r1_cldice": 35.0
   },
   "current": null,
-  "current_since": "2026-12-19 23:45:29",
+  "current_since": "2026-12-20 21:49:01",
   "items_total": 5,
-  "items_done": 4,
-  "items_failed": [
-    "p2_f1024_d5_erode_r1_cldice run3: no heartbeat for 260.1 min"
-  ],
-  "eta": "2026-12-20 11:54",
-  "mean_hours_per_run": 2.62,
+  "items_done": 5,
+  "items_failed": [],
+  "eta": "2026-12-20 21:48",
+  "mean_hours_per_run": 2.65,
   "process_model": "one child per step",
   "excluded_variants": {},
   "preflight": {
@@ -49,7 +47,7 @@
       "mask_downsample": "erode1square",
       "tiles": 2149,
       "load_s": 30.2,
-      "extra_s": 202.0
+      "extra_s": 203.2
     }
   },
   "durations_s": [
@@ -192,9 +190,10 @@
     28152.9,
     28157.5,
     28187.9,
-    28082.0
+    28082.0,
+    28212.3
   ],
-  "finished": "2026-12-20 04:05:55",
+  "finished": "2026-12-20 21:56:26",
   "ensembles_failed": {},
   "expected_h": {
     "p2_f1024_d5_erode_r1_cldice": 7.82
@@ -299,7 +298,8 @@
       28152.9,
       28157.5,
       28187.9,
-      28082.0
+      28082.0,
+      28212.3
     ]
   }
 }
