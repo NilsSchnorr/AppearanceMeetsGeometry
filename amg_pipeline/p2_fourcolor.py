@@ -14,18 +14,23 @@ Steps
   neighbours  components sharing a pixel edge in that map; corners do not count, no maximum
               distance, no minimum size
   colours     four colour theorem: holds if the neighbour graph is planar, which is checked.
-              DSATUR order (Brelaz 1979); if no colour is free, two colours are swapped along
-              a Kempe chain. A fifth colour is only used after TRIES failed attempts.
+              networkx greedy_color, "smallest_last" with interchange: remove the component
+              with the fewest neighbours again and again, colour in reverse order; if no colour
+              is free, swap two colours along a chain of neighbours. In essence the recipe of
+              Kempe 1879 (p. 199); the order is in Matula & Beck 1983. No guarantee for four
+              colours; a fifth is reported.
   check       number of neighbouring pairs with equal colours (must be 0)
 
 Command line (raster = segmentation PNG, background black):
     python -m amg_pipeline.p2_fourcolor RASTER.png OUT_STEM [--pgw ORTHO.pgw]
 writes OUT_STEM.png (opaque, white ground), OUT_STEM_ebene.png (transparent) and .pgw.
 Needs networkx (installed with scikit-image).
+
+Until 22.12.2026 the colours came from own code (DSATUR with Kempe chains). networkx gives the
+same number of colours on all 12 component images and on 1500 artificial maps.
 """
 
 import argparse
-import random
 import shutil
 
 import cv2
@@ -35,8 +40,6 @@ import numpy as np
 # Okabe & Ito: blue, sky blue, yellow, vermillion; the rest only if four do not suffice
 PALETTE = ("#0072B2", "#56B4E9", "#F0E442", "#D55E00", "#009E73", "#CC79A7", "#E69F00")
 ALPHA = 150          # opacity of the overlay, of 255
-TRIES = 2000
-SEED = 42            # same input, same colours
 
 
 def components(stone):
@@ -68,56 +71,20 @@ def neighbour_graph(zones, n):
     return g
 
 
-def _attempt(g, k, rng):
-    """One pass; returns {component: 0..k-1} or None, and the number of swaps."""
-    col, todo, rank, swaps = {}, set(g), {v: rng.random() for v in g}, 0
-    while todo:
-        v = max(todo, key=lambda u: (len({col[w] for w in g[u] if w in col}), g.degree(u), rank[u]))
-        free = [c for c in range(k) if all(col.get(w) != c for w in g[v])]
-        if not free:
-            pairs = [(a, b) for a in range(k) for b in range(k) if a != b]
-            for a, b in rng.sample(pairs, len(pairs)):
-                # chain of a/b components hanging on the a-neighbours of v
-                chain, stack = set(), [w for w in g[v] if col.get(w) == a]
-                while stack:
-                    w = stack.pop()
-                    if w not in chain:
-                        chain.add(w)
-                        stack += [x for x in g[w] if col.get(x) in (a, b)]
-                if not any(col.get(w) == b and w in chain for w in g[v]):
-                    for w in chain:
-                        col[w] = a + b - col[w]
-                    free, swaps = [a], swaps + 1
-                    break
-            else:
-                return None, swaps
-        col[v] = free[0]
-        todo.remove(v)
-    return col, swaps
-
-
-def colour_graph(g, tries=TRIES, seed=SEED):
-    """Colours 0..k-1 with k = 4, or more if `tries` attempts fail."""
-    if not len(g):
-        return {}, {"attempts": 0, "swaps": 0}
-    for k in range(4, len(g) + 4):
-        rng = random.Random(seed)
-        for i in range(1, tries + 1):
-            col, swaps = _attempt(g, k, rng)
-            if col is not None:
-                return col, {"attempts": i, "swaps": swaps}
-    raise RuntimeError("no colouring found")
+def colour_graph(g):
+    """{component: 0, 1, ..}; neighbours never share a colour, same input gives same colours."""
+    return nx.greedy_color(g, strategy="smallest_last", interchange=True)
 
 
 def four_colour(stone):
     """Raster of colour numbers (0 = background, 1.. = colours) and a dict with the checks."""
     n, lab = components(stone)
     g = neighbour_graph(nearest_map(lab), n)
-    col, info = colour_graph(g)
+    col = colour_graph(g)
     lut = np.zeros(n + 1, np.uint8)
     for v, c in col.items():
         lut[v] = c + 1
-    info.update(components=n, neighbour_pairs=g.number_of_edges(),
+    info = dict(components=n, neighbour_pairs=g.number_of_edges(),
                 planar=bool(nx.check_planarity(g)[0]), colours=len(set(col.values())),
                 conflicts=sum(col[a] == col[b] for a, b in g.edges))
     if info["conflicts"]:

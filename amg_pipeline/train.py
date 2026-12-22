@@ -56,11 +56,13 @@ SEEDING (per the agreed plan):
   config.seed drives torch.manual_seed / np.random.seed and reproduces the
   original cudnn settings (deterministic=True alongside benchmark=True, exactly
   as in the originals — intentionally left as-is this round). The DataLoader
-  shuffle is left unseeded, matching the originals. With the seed fixed at 42,
-  run-to-run variance therefore comes from cuDNN benchmark kernel selection and
-  the unseeded shuffle (i.e. run-time/implementation variance, init+split held
-  fixed). Changing config.seed later turns this into a seed sweep with no code
-  change.
+  shuffle gets no generator of its own, matching the originals; it draws from the
+  global RNG seeded here, so runs with the same seed see the tiles in the same
+  order (corrected 22.12.2026; this text used to call the shuffle unseeded). With
+  the seed fixed at 42, init, split and tile order are the same in every run, and
+  run-to-run variance most likely comes from GPU nondeterminism alone (cuDNN
+  benchmark kernel selection). Changing config.seed later turns this into a seed
+  sweep with no code change.
 """
 
 import dataclasses
@@ -393,7 +395,7 @@ def train(config, force=False):
         train_loader = DataLoader(train_ds, batch_size=config.batch_size, sampler=sampler)
     else:
         train_loader = DataLoader(train_ds, batch_size=config.batch_size,
-                                  shuffle=True)  # unseeded, as originals
+                                  shuffle=True)  # no own generator (as originals): global RNG from _set_seed
     val_loader = DataLoader(TensorDataset(X_val_t, y_val_t),
                             batch_size=config.batch_size, shuffle=False)
 

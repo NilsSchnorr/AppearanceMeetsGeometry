@@ -32,10 +32,10 @@ the Stage-0 stress extremes — train on plausible variation, probe beyond it):
 
 Conventions mirror perturb.py: all operations are channel-symmetric (identical
 per color channel, so cv2's BGR memory order is irrelevant), math in float on
-[0,1], final clamp to [0,1]. Draws use torch's global RNG, consistent with how
-the pipeline already treats run-time stochasticity (unseeded DataLoader
-shuffle): augmentation contributes to run-to-run variance, as augmentation
-should.
+[0,1], final clamp to [0,1]. Draws use torch's global RNG, like the DataLoader
+shuffle. train.py seeds that RNG, so runs with the same seed draw the same
+perturbations (corrected 22.12.2026; this text used to call the shuffle unseeded
+and augmentation a source of run-to-run variance).
 """
 
 import math
