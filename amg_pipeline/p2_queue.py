@@ -94,6 +94,10 @@ stones that touch in the rasterized GT without a joint pixel were separated befo
 ties the variant to the P4 mask folder. p2_erode_r1_cldice_p4 (21.12.2026, evening) = the same
 masks with the recipe of p2_erode_r1_cldice (512 px, four down steps), compared with that variant.
 
+Both resolutions (22.12.2026): p2_erode_r1_cldice_p4_13c_beide = p2_erode_r1_cldice_p4 on its
+2149 tiles plus K_Bf_13c scaled to 1.79 mm/px as additional tiles at the usual Sobol density
+(06_probes/training_13c_beide_1_daten.ipynb). K_Bf_13c at 0.70 mm/px stays in.
+
 Files in <experiments_root>/p2_summary/:
   status.json         phase, progress, ETA, failures (read by the notebook)
   heartbeat.txt       time stamp of the queue process, refreshed every minute
@@ -227,11 +231,19 @@ VARIANTS += [
 VARIANTS += [
     ("p2_erode_r1_cldice_p4", dict(_ERODE, mask_erode_px=1, region_loss="dice+cldice")),
 ]
+# Both resolutions (22.12.2026): recipe, seed and runs of p2_erode_r1_cldice_p4, whose tiles are
+# all kept; K_Bf_13c scaled from 0.70 to 1.79 mm/px (normal map recomputed, touching stones
+# separated again at that size) comes on top at 160 % Sobol density. More tiles, so the
+# train/val split and the tile order differ from p2_erode_r1_cldice_p4 although the seed is the same.
+VARIANTS += [
+    ("p2_erode_r1_cldice_p4_13c_beide", dict(_ERODE, mask_erode_px=1, region_loss="dice+cldice")),
+]
 # Variant -> text its tile folder must contain. Variants not listed here belong to
 # the published tiles, whose path contains none of these texts (see _variants).
 DATA_TAG = {"p2_erode_r1_res179": "K_Bf_13c_1.79mm",
             "p2_erode_r1_cldice_d5_p4": "P4_Kontakttrennung",
-            "p2_erode_r1_cldice_p4": "P4_Kontakttrennung"}
+            "p2_erode_r1_cldice_p4": "P4_Kontakttrennung",
+            "p2_erode_r1_cldice_p4_13c_beide": "K_Bf_13c_beide"}
 # Variants that run only some runs and get no ensemble (probe C).
 PROBE_RUNS = {n: (1,) for n in ("p2_f1024_e400", "p2_f1024_e500", "p2_f1024_e600",
                                 "p2_f1024_gapwins_cldice_e400", "p2_f1024_gapwins_cldice_e500",
@@ -272,6 +284,9 @@ FIRST_GUESS_S = {"p2_f1024_d5_erode_r1_cldice": 26804.0 * 1.24}
 FIRST_GUESS_S["p2_erode_r1_cldice_d5"] = 7448.0 * 28159.0 / 26804.0
 FIRST_GUESS_S["p2_erode_r1_cldice_d5_p4"] = FIRST_GUESS_S["p2_erode_r1_cldice_d5"]  # P4: same recipe
 FIRST_GUESS_S["p2_erode_r1_cldice_p4"] = 7448.0  # P4: same recipe as p2_erode_r1_cldice (mean of 5)
+# 22.12.2026: p2_erode_r1_cldice_p4 took 7413 s per run (mean of 5);
+# 78 more tiles, 2004 instead of 1934 in the training split.
+FIRST_GUESS_S["p2_erode_r1_cldice_p4_13c_beide"] = 7413.0 * 2004 / 1934
 
 
 def expected_run_s(name, base_img_size=512, by_variant=None, base_epochs=300):
