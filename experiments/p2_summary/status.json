@@ -1,20 +1,20 @@
 {
   "phase": "6_done",
-  "pid": 32156,
+  "pid": 30660,
   "started": "2026-11-20 17:40:43",
-  "last_start": "2026-12-21 22:43:57",
+  "last_start": "2026-12-23 00:24:17",
   "variants": [
-    "p2_erode_r1_cldice_p4"
+    "p2_erode_r1_cldice_p4_13c_beide"
   ],
   "n_runs": 5,
-  "updated": "2026-12-22 09:12:45",
+  "updated": "2026-12-23 11:19:10",
   "checks": {
     "tiles": {
-      "ortho": 2149,
-      "normalmap": 2149,
-      "mask": 2149
+      "ortho": 2227,
+      "normalmap": 2227,
+      "mask": 2227
     },
-    "free_gb": 991,
+    "free_gb": 990,
     "notes": []
   },
   "morph": "fast (identical)",
@@ -28,26 +28,26 @@
   },
   "smoke": "passed",
   "smoke_seconds": {
-    "p2_erode_r1_cldice_p4": 45.0
+    "p2_erode_r1_cldice_p4_13c_beide": 40.0
   },
   "current": null,
-  "current_since": "2026-12-22 09:06:10",
+  "current_since": "2026-12-23 11:12:35",
   "items_total": 5,
   "items_done": 5,
   "items_failed": [],
-  "eta": "2026-12-22 09:06",
-  "mean_hours_per_run": 2.62,
+  "eta": "2026-12-23 11:12",
+  "mean_hours_per_run": 2.6,
   "process_model": "one child per step",
   "excluded_variants": {},
   "preflight": {
     "roi 512/erode1square": {
       "radius_cells": 18,
-      "roi_share": 0.4755,
+      "roi_share": 0.4863,
       "img_size": 512,
       "mask_downsample": "erode1square",
-      "tiles": 2149,
-      "load_s": 36.1,
-      "extra_s": 24.9
+      "tiles": 2227,
+      "load_s": 35.8,
+      "extra_s": 25.8
     }
   },
   "durations_s": [
@@ -201,12 +201,17 @@
     7417.2,
     7412.4,
     7407.3,
-    7412.3
+    7412.3,
+    7742.5,
+    7722.7,
+    7732.5,
+    7727.4,
+    7717.4
   ],
-  "finished": "2026-12-22 09:12:45",
+  "finished": "2026-12-23 11:19:10",
   "ensembles_failed": {},
   "expected_h": {
-    "p2_erode_r1_cldice_p4": 2.06
+    "p2_erode_r1_cldice_p4_13c_beide": 2.15
   },
   "durations_by_variant": {
     "p2_wmap_cldice": [
@@ -324,6 +329,13 @@
       7412.4,
       7407.3,
       7412.3
+    ],
+    "p2_erode_r1_cldice_p4_13c_beide": [
+      7742.5,
+      7722.7,
+      7732.5,
+      7727.4,
+      7717.4
     ]
   }
 }

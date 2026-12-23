@@ -4,9 +4,9 @@
     "run_number": 1,
     "experiment_name": "p2",
     "experiments_root": "C:\\Users\\admin\\Documents\\GitHub\\AppearanceMeetsGeometry\\experiments",
-    "ortho_dir": "C:\\Users\\admin\\Desktop\\AmG-Artikel2025\\PaperVersion2\\V2-3_NewNormalmaps_tiltON_epsV1\\2025_AmG_TrainingTestingDataCompress\\snippets_orthomosaics",
-    "normalmap_dir": "C:\\Users\\admin\\Desktop\\AmG-Artikel2025\\PaperVersion2\\V2-3_NewNormalmaps_tiltON_epsV1\\2025_AmG_TrainingTestingDataCompress\\snippets_normalmaps",
-    "mask_dir": "C:\\Users\\admin\\Desktop\\AmG-Artikel2025\\PaperVersion2\\V2-3_NewNormalmaps_tiltON_epsV1\\2025_AmG_TrainingTestingDataCompress_P4_Kontakttrennung\\snippets_masks",
+    "ortho_dir": "C:\\Users\\admin\\Desktop\\AmG_Training_K_Bf_13c_beide\\snippets_orthomosaics",
+    "normalmap_dir": "C:\\Users\\admin\\Desktop\\AmG_Training_K_Bf_13c_beide\\snippets_normalmaps",
+    "mask_dir": "C:\\Users\\admin\\Desktop\\AmG_Training_K_Bf_13c_beide\\snippets_masks",
     "test_ortho_dir": "C:\\Users\\admin\\Desktop\\AmG-Artikel2025\\PaperVersion2\\V2-3_NewNormalmaps_tiltON_epsV1\\2025_AmG_TrainingTestingDataCompress\\Testing\\01_test-images",
     "test_normalmap_dir": "C:\\Users\\admin\\Desktop\\AmG-Artikel2025\\PaperVersion2\\V2-3_NewNormalmaps_tiltON_epsV1\\2025_AmG_TrainingTestingDataCompress\\Testing\\02_test-normals",
     "test_mask_dir": "C:\\Users\\admin\\Desktop\\AmG-Artikel2025\\PaperVersion2\\V2-3_NewNormalmaps_tiltON_epsV1\\2025_AmG_TrainingTestingDataCompress\\Testing\\03_test-masks",
@@ -71,6 +71,6 @@
   "smoke_wall": "wall3",
   "smoke_tiles": 32,
   "variants": [
-    "p2_erode_r1_cldice_p4"
+    "p2_erode_r1_cldice_p4_13c_beide"
   ]
 }
